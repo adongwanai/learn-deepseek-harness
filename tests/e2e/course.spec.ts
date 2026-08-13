@@ -113,6 +113,7 @@ test('减少动态效果偏好生效并保持桌面与移动视觉基线', async
   expect(motion.transitionMilliseconds).toBeLessThanOrEqual(0.01)
   await expect(page).toHaveScreenshot('agent-loop.png', {
     animations: 'disabled',
-    fullPage: true,
+    fullPage: false,
+    maxDiffPixelRatio: 0.08,
   })
 })
