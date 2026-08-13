@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s12",
+    "slug": "official-surfaces-plugin",
+    "title": "Web、Headless、SDK 与官方插件",
+    "artifact": "capstone",
+    "summary": "Mini DSH 用于学习契约；毕业项目切换到锁定官方运行时，通过 Workbench 启动多入口并实现真实 Cordis 插件。",
+    "learningOutcomes": [
+      "解释Web、Headless、SDK 与官方插件解决的工程问题",
+      "运行 lessons/s12-official-plugin 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Mini DSH 用于学习契约；毕业项目切换到锁定官方运行时，通过 Workbench 启动多入口并实现真实 Cordis 插件。"
+  },
+  "problem": {
+    "question": "课程若只停在自制循环，读者无法验证知识能否迁移到官方源码；若声称完整兼容又会误导。"
+  },
+  "mechanism": {
+    "steps": [
+      "Workbench 固定 @deepseek-ai/dsh@0.1.0-rc.5",
+      "Web 与 headless 使用参数数组和 shell:false",
+      "SDK 示例显式管理 JSON-RPC runtime 生命周期",
+      "毕业插件只依赖锁定 commit 的 Cordis 扩展契约"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Web、Headless、SDK 与官方插件",
+    "filename": "lessons/s12-official-plugin/code.ts",
+    "language": "typescript",
+    "code": "import { appendFileSync } from 'node:fs'\nimport type { Context } from '@deepseek-ai/cordis'\n\nexport const name = 'learn-dsh-course-evidence'\n\nexport const officialRuntime = {\n  package: '@deepseek-ai/dsh',\n  version: '0.1.0-rc.5',\n  commit: '47f943859bef60e4160492346772ded9b24f765a',\n} as const\n\nexport interface Config {\n  /** JSONL file used by the keyless graduation smoke to observe lifecycle. */\n  markerPath: string\n}\n\nfunction record(markerPath: string, event: 'loaded' | 'disposed'): void {\n  appendFileSync(markerPath, `${JSON.stringify({\n    plugin: name,\n    event,\n    upstreamCommit: officialRuntime.commit,\n  })}\\n`, 'utf8')\n}\n\n/** Cordis loader entry point. The second argument is the row's `config`. */\nexport function apply(ctx: Context, config: Config): void {\n  if (typeof config?.markerPath !== 'string' || config.markerPath.length === 0) {\n    throw new TypeError('learn-dsh-course-evidence: markerPath must be a non-empty string')\n  }\n\n  ctx.effect(() => {\n    record(config.markerPath, 'loaded')\n    return () => record(config.markerPath, 'disposed')\n  }, 'learn-dsh-course-evidence marker')\n}\n\nexport function assertOfficialVersion(version: string): void {\n  if (version !== officialRuntime.version) throw new Error(`version drift: expected ${officialRuntime.version}`)\n}\n",
+    "testFilename": "lessons/s12-official-plugin/code.test.ts",
+    "testCode": "import { readFile, rm } from 'node:fs/promises'\nimport { tmpdir } from 'node:os'\nimport { join } from 'node:path'\nimport { expect, it, vi } from 'vitest'\nimport { apply, assertOfficialVersion, officialRuntime } from './code.js'\n\nit('uses the official ctx.effect acquisition/disposer contract', async () => {\n  const markerPath = join(tmpdir(), `learn-dsh-s12-unit-${process.pid}-${Date.now()}.jsonl`)\n  let disposer: (() => void | Promise<void>) | undefined\n  const effect = vi.fn((acquire: () => () => void) => { disposer = acquire() })\n\n  apply({ effect } as never, { markerPath })\n  expect(effect).toHaveBeenCalledOnce()\n  expect(JSON.parse(await readFile(markerPath, 'utf8'))).toMatchObject({\n    event: 'loaded',\n    upstreamCommit: officialRuntime.commit,\n  })\n\n  await disposer?.()\n  const events = (await readFile(markerPath, 'utf8')).trim().split('\\n').map(line => JSON.parse(line))\n  expect(events.map(event => event.event)).toEqual(['loaded', 'disposed'])\n  await rm(markerPath, { force: true })\n})\n\nit('fails loud on invalid config or version drift', () => {\n  expect(() => apply({ effect: vi.fn() } as never, { markerPath: '' })).toThrow('markerPath')\n  assertOfficialVersion('0.1.0-rc.5')\n  expect(() => assertOfficialVersion('latest')).toThrow('version drift')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s12-official-plugin/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s11-subagent-goal-workflow/code.ts",
+    "to": "lessons/s12-official-plugin/code.ts",
+    "patch": "diff --git a/lessons/s11-subagent-goal-workflow/code.ts b/lessons/s12-official-plugin/code.ts\nindex 83ae18e..6d95c44 100644\n--- a/lessons/s11-subagent-goal-workflow/code.ts\n+++ b/lessons/s12-official-plugin/code.ts\n@@ -1,64 +1,39 @@\n-export * from '../s10-permission-sandbox/code.js'\n+import { appendFileSync } from 'node:fs'\n+import type { Context } from '@deepseek-ai/cordis'\n \n-export type JobState = 'queued' | 'running' | 'succeeded' | 'failed'\n+export const name = 'learn-dsh-course-evidence'\n \n-export class ControlState {\n-  goals = new Map<string, 'active' | 'complete' | 'blocked'>()\n-  jobs = new Map<string, JobState>()\n+export const officialRuntime = {\n+  package: '@deepseek-ai/dsh',\n+  version: '0.1.0-rc.5',\n+  commit: '47f943859bef60e4160492346772ded9b24f765a',\n+} as const\n \n-  setGoal(id: string, status: 'active' | 'complete' | 'blocked'): void { this.goals.set(id, status) }\n-\n-  transitionJob(id: string, next: JobState): void {\n-    const current = this.jobs.get(id) ?? 'none'\n-    const allowed: Record<JobState | 'none', JobState[]> = {\n-      none: ['queued'], queued: ['running', 'failed'], running: ['succeeded', 'failed'], succeeded: [], failed: [],\n-    }\n-    if (!allowed[current].includes(next)) throw new Error(`invalid job transition: ${current} -> ${next}`)\n-    this.jobs.set(id, next)\n-  }\n+export interface Config {\n+  /** JSONL file used by the keyless graduation smoke to observe lifecycle. */\n+  markerPath: string\n }\n \n-export interface SubagentTask<T> { id: string; run(signal: AbortSignal): Promise<T> }\n-\n-export async function settleSubagents<T>(tasks: SubagentTask<T>[], signal = new AbortController().signal) {\n-  if (new Set(tasks.map((task) => task.id)).size !== tasks.length) throw new Error('duplicate subagent id')\n-  return Promise.all(tasks.map(async (task) => {\n-    try {\n-      signal.throwIfAborted()\n-      return { id: task.id, status: 'fulfilled' as const, value: await task.run(signal) }\n-    } catch (error) {\n-      return { id: task.id, status: 'rejected' as const, error: error instanceof Error ? error.message : String(error) }\n-    }\n-  }))\n+function record(markerPath: string, event: 'loaded' | 'disposed'): void {\n+  appendFileSync(markerPath, `${JSON.stringify({\n+    plugin: name,\n+    event,\n+    upstreamCommit: officialRuntime.commit,\n+  })}\\n`, 'utf8')\n }\n \n-export async function runWorkflow<T>(initial: T, steps: Array<{ id: string; run(value: T): T | Promise<T> }>) {\n-  let value = initial\n-  const completed: string[] = []\n-  for (const step of steps) {\n-    if (completed.includes(step.id)) throw new Error(`duplicate workflow step: ${step.id}`)\n-    value = await step.run(value)\n-    completed.push(step.id)\n+/** Cordis loader entry point. The second argument is the row's `config`. */\n+export function apply(ctx: Context, config: Config): void {\n+  if (typeof config?.markerPath !== 'string' || config.markerPath.length === 0) {\n+    throw new TypeError('learn-dsh-course-evidence: markerPath must be a non-empty string')\n   }\n-  return { value, completed }\n+\n+  ctx.effect(() => {\n+    record(config.markerPath, 'loaded')\n+    return () => record(config.markerPath, 'disposed')\n+  }, 'learn-dsh-course-evidence marker')\n }\n \n-export async function executeGoal() {\n-  const control = new ControlState()\n-  control.setGoal('ship-course', 'active')\n-  control.transitionJob('research', 'queued')\n-  control.transitionJob('research', 'running')\n-  const children = await settleSubagents([\n-    { id: 'source', async run() { return 'evidence verified' } },\n-    { id: 'tests', async run() { return 'tests passed' } },\n-  ])\n-  const workflow = await runWorkflow(children, [\n-    { id: 'require-settlement', run: (value) => {\n-      if (value.some((result) => result.status !== 'fulfilled')) throw new Error('child failed')\n-      return value\n-    } },\n-  ])\n-  control.transitionJob('research', 'succeeded')\n-  control.setGoal('ship-course', 'complete')\n-  return { control, children, workflow }\n+export function assertOfficialVersion(version: string): void {\n+  if (version !== officialRuntime.version) throw new Error(`version drift: expected ${officialRuntime.version}`)\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Web、Headless、SDK 与官方插件 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "Workbench 固定 @deepseek-ai/dsh@0.1.0-rc.5"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "Web 与 headless 使用参数数组和 shell:false"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "SDK 示例显式管理 JSON-RPC runtime 生命周期"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "毕业插件只依赖锁定 commit 的 Cordis 扩展契约"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 CLI Web 与 Headless",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/apps/cli/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "apps/cli/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 SDK client",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sdk/client/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/sdk/client/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Cordis plugin 教程",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/01-first-plugin.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/cordis-tutorial/01-first-plugin.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Web、Headless、SDK 与官方插件",
+        "judgment": "版本锁保证课程可复现，但开发预览升级需要重新核验证据和插件契约。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Web、Headless、SDK 与官方插件 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s12-official-plugin/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 apps/cli/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s12-official-plugin",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。",
+        "correction": "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s12-q01",
+        "question": "如何证明教学实现与官方 Harness 的边界既连接又不混淆？",
+        "shortAnswer": "共享概念映射和源码证据，但包名、CLI、身份标签与运行入口分开；最终插件在锁定官方包上验证。",
+        "longAnswer": "共享概念映射和源码证据，但包名、CLI、身份标签与运行入口分开；最终插件在锁定官方包上验证。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "上游版本升级时，先核验哪些契约？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 CLI Web 与 Headless",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/apps/cli/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "apps/cli/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 SDK client",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sdk/client/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/sdk/client/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Cordis plugin 教程",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/01-first-plugin.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/cordis-tutorial/01-first-plugin.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s12-c01",
+      "statement": "Mini DSH 用于学习契约；毕业项目切换到锁定官方运行时，通过 Workbench 启动多入口并实现真实 Cordis 插件。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 CLI Web 与 Headless",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/apps/cli/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "apps/cli/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 SDK client",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sdk/client/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/sdk/client/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Cordis plugin 教程",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/01-first-plugin.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/cordis-tutorial/01-first-plugin.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,969 @@
+{
+  "meta": {
+    "id": "s01",
+    "slug": "compare-claude-pi-dsh",
+    "title": "DeepSeek Harness、Claude Code 与 Pi",
+    "artifact": "comparison",
+    "summary": "用产品面、开源性、loop、扩展、会话、模型、安全与多 Agent 的同一标尺比较三种 Harness 路线。",
+    "version": {
+      "deepseekHarness": {
+        "version": "0.1.0-rc.5",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a"
+      },
+      "pi": {
+        "repository": "earendil-works/pi",
+        "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+        "historicalSource": "badlogic/pi-mono"
+      },
+      "claudeCode": {
+        "documentation": "current official documentation",
+        "repositoryCommitObserved": "be90077c6a353f292fa612d97173865a9ab21b83"
+      },
+      "verifiedAt": "2026-08-13"
+    },
+    "readingRule": "对 DSH 和 Pi 可讨论锁定源码内部；对 Claude Code 只陈述官方公开的产品契约，不倒推未公开内部实现。",
+    "evidenceTierReference": "docs/whitepaper/source-evidence.md#evidence-tiers"
+  },
+  "mentalModel": {
+    "oneSentence": "三者都能完成编码任务，但产品中心不同：Claude Code 是成熟多界面编码产品，Pi 是小核心、终端优先的可编程 Harness，DeepSeek Harness 是以 Cordis 插件树为核心、同时组装 Web 和 headless 产品的开源 Agent 运行时。",
+    "selectionHeuristic": [
+      {
+        "need": "今天就要高完成度编码体验和多端入口",
+        "lean": "Claude Code",
+        "claimIds": [
+          "s01-c01"
+        ]
+      },
+      {
+        "need": "读懂并快速改造一个精简的终端 coding harness",
+        "lean": "Pi",
+        "claimIds": [
+          "s01-c02",
+          "s01-c06"
+        ]
+      },
+      {
+        "need": "研究插件生命周期、能力 seam、事件源会话和可配置产品组装",
+        "lean": "DeepSeek Harness",
+        "claimIds": [
+          "s01-c03",
+          "s01-c05",
+          "s01-c09"
+        ]
+      }
+    ],
+    "boundary": "这不是速度或智能排名。任务集、模型、配置、网络和人工审批不一致时，不应从架构特征推导性能胜负。"
+  },
+  "problem": {
+    "title": "为什么功能 checklist 会产生错误结论",
+    "pitfalls": [
+      "三者都可以出现‘工具’、‘会话’、‘子 Agent’等词，但它们的状态边界、生命周期与公开证据深度不同。",
+      "把公开仓库等同于完整开源运行时，会误判 Claude Code 的可审计性与授权边界。",
+      "把项目默认值当成永久事实，会忽略 DSH developer preview、Pi 仓库迁移和 Claude Code 持续发布。",
+      "把‘有权限系统’说成‘完全安全’，会掩盖每个产品自己公开的 sandbox 限制。"
+    ],
+    "method": "每个维度先定义要问的运行时问题，再对三者各给出事实、边界和证据；没有公开证据的内部实现保留为 unknown。",
+    "claimIds": [
+      "s01-c04",
+      "s01-c13",
+      "s01-c14"
+    ]
+  },
+  "mechanism": {
+    "title": "十维对比矩阵",
+    "dimensions": [
+      {
+        "dimension": "产品定位与入口",
+        "question": "产品第一界面是什么，同一核心还能被谁驱动？",
+        "deepseekHarness": "官方默认推荐 `dsh web`，同时随库提供无 HTTP server 的 headless 单任务 profile。锁定版未随库交付官方原生 Desktop 应用；本课程 V1 也明确暂缓 desktop shell。",
+        "claudeCode": "官方当前文档提供 Terminal、VS Code、JetBrains、Desktop 和 Web，也提供 Agent SDK 与非交互 CLI 自动化。",
+        "pi": "官方定位为 minimal terminal coding harness；主产品是交互 TUI/CLI，同时公开 Node SDK、stdin/stdout RPC 和 JSON event stream。",
+        "claimIds": [
+          "s01-c01",
+          "s01-c02",
+          "s01-c03"
+        ]
+      },
+      {
+        "dimension": "开源与可审计性",
+        "question": "能否审计和修改核心运行时，授权是什么？",
+        "deepseekHarness": "锁定仓库的核心包、Web 应用、CLI 与测试均可读，根许可证为 MIT。",
+        "claudeCode": "Anthropic 有公开 `anthropics/claude-code` 仓库，但当前仓库主要是 README、插件、示例和问题跟踪材料，其 LICENSE 为 all rights reserved/商业条款；不应把它称为可审计的完整开源核心。",
+        "pi": "当前 `earendil-works/pi` 公开 agent core、coding agent、TUI 和 multi-provider API，仓库为 MIT；旧 `badlogic/pi-mono` 地址当前跳转到新仓库。",
+        "claimIds": [
+          "s01-c04",
+          "s01-c20"
+        ]
+      },
+      {
+        "dimension": "架构与 Agent Loop",
+        "question": "一次模型请求、工具执行和人类轮次怎样分界？",
+        "deepseekHarness": "Cordis 插件树；Agent 接口与默认 loop 包分离。DSH 的 step 是一次模型请求加其工具调用，turn 可含零或多个 step。",
+        "claudeCode": "官方 Agent SDK 说明它暴露与 Claude Code 同类的 agent loop、tools 和 context management；本章不对未公开的内部类、事件顺序或调度实现作断言。",
+        "pi": "`pi-agent-core` 公开状态 Agent、event streaming 和 tool loop；Pi 文档把一次模型响应加工具执行称为 turn，多次 turn 构成一次 agent run。",
+        "claimIds": [
+          "s01-c05",
+          "s01-c06",
+          "s01-c07"
+        ]
+      },
+      {
+        "dimension": "插件与扩展",
+        "question": "新能力以什么粒度接入，如何卸载？",
+        "deepseekHarness": "模型、loop、session、tools 等都是 Cordis plugin；service、typed event 和 reversible effect 挂载在 scope 中，profile/bundle/patch 负责组装。",
+        "claudeCode": "官方 plugin 可打包 skills、agents、hooks、MCP/LSP server、monitors 和有限默认设置；这是公开产品扩展契约，不等于核心 loop 每个服务都可替换。",
+        "pi": "TypeScript extension 可监听/拦截事件、注册工具与命令、改 UI、自定义 compaction 和写会话状态；extension 是同进程可执行代码。",
+        "claimIds": [
+          "s01-c05",
+          "s01-c08"
+        ]
+      },
+      {
+        "dimension": "会话、恢复与分支",
+        "question": "会话的事实源是什么，如何 resume/fork？",
+        "deepseekHarness": "append-only SessionEvent log 投影出模型历史；支持 persistence/resume 与在已完成 turn 边界处 fork。Pi 式同文件会话树在锁定版明确延后。",
+        "claudeCode": "官方 SDK 文档承诺会话落盘、continue/resume/fork；fork 分支对话历史，不分支文件系统。内部日志投影算法不在本章声称范围。",
+        "pi": "会话自动保存为 JSONL，entry 以 id/parentId 形成同文件树；`/tree`、`/fork`、`/clone` 有不同分支语义。",
+        "claimIds": [
+          "s01-c09",
+          "s01-c10",
+          "s01-c11"
+        ]
+      },
+      {
+        "dimension": "模型与 provider",
+        "question": "模型是产品身份，还是可替换 route？",
+        "deepseekHarness": "同时有直连 DeepSeek 的 `deepseek-official` adapter 和基于 pi-ai 的 multi-provider adapter，LLM 是明确 seam。",
+        "claudeCode": "产品与 SDK 围绕 Claude 模型；当前官方 overview 也说明 Terminal CLI 和 VS Code 支持第三方 provider。不应简化成‘只能 Anthropic API’。",
+        "pi": "`pi-ai` 是统一 multi-provider LLM API，`models.json` 支持 OpenAI-compatible、Anthropic Messages 和 Google Generative AI 等协议与自定义端点。",
+        "claimIds": [
+          "s01-c01",
+          "s01-c12"
+        ]
+      },
+      {
+        "dimension": "权限与沙箱",
+        "question": "谁做 allow/ask/deny，谁强制执行边界，边界覆盖什么？",
+        "deepseekHarness": "approval 与 sandbox 分层，未能建立所请求的文件效应隔离时 fail closed；官方同时明示 sandbox 词汇不覆盖网络、syscall、device 和 credential。",
+        "claudeCode": "权限规则按 deny -> ask -> allow 评估；Bash sandbox 公开文档描述 OS 级文件系统与网络限制，同时列出 TLS、Unix socket、宽泛写路径、平台支持等限制。",
+        "pi": "项目明确不内置用于限制文件、进程、网络或凭据访问的 permission system，默认继承启动用户/进程权限；强隔离依赖 Gondolin、Docker、OpenShell 或自定义 extension。",
+        "claimIds": [
+          "s01-c13",
+          "s01-c14",
+          "s01-c15"
+        ]
+      },
+      {
+        "dimension": "多 Agent 与自动化",
+        "question": "调度是产品内置概念、运行时 seam，还是交给扩展？",
+        "deepseekHarness": "锁定版有 subagent provider seam，可路由到进程内 spawn/fork、Claude Code、Codex、ACP 或 DSH SDK；workflow engine 可执行模型编写的子 Agent 编排脚本，但官方同时记录了无 workflow journaling/resume 等限制。",
+        "claudeCode": "官方当前文档公开 subagents、agent teams/background agents、Agent SDK 和 recurring schedules；可声明产品能力，不声明未公开调度内核。",
+        "pi": "核心仓库重点是可扩展单 Agent coding harness。它可通过 extension/SDK 或独立 `pi-chat` 组合自动化；不应从核心 README 推断一套与 DSH/Claude Code 等价的内置多 Agent 调度契约。",
+        "claimIds": [
+          "s01-c16",
+          "s01-c17",
+          "s01-c18"
+        ]
+      },
+      {
+        "dimension": "适用场景",
+        "question": "你要买成熟度、学小核心，还是造平台？",
+        "deepseekHarness": "更适合研究和搭建可组合 Agent 产品、实现定制 provider/tool/policy/surface；但 developer preview 意味着产品化要自行承担变更、验证与运维。",
+        "claudeCode": "更适合直接完成日常编码、IDE/Desktop/Web 工作流和企业管理；若需可审计修改核心 loop，公开产品契约不提供与 MIT 全源仓库同等的自由度。",
+        "pi": "更适合读懂、嵌入或高速改造终端 coding agent，以较小核心和 TypeScript extension 获得灵活性；默认全进程权限需要部署者额外设计隔离。",
+        "claimIds": [
+          "s01-c02",
+          "s01-c04",
+          "s01-c15",
+          "s01-c19"
+        ]
+      }
+    ],
+    "terminologyTrap": [
+      {
+        "term": "turn",
+        "deepseekHarness": "零或多个 step，直到无待处理工作",
+        "pi": "一次模型回应加工具执行",
+        "lesson": "先定义事件边界，不要用名词猜等价性。",
+        "claimIds": [
+          "s01-c05",
+          "s01-c06"
+        ]
+      },
+      {
+        "term": "fork",
+        "deepseekHarness": "从稳定已完成 turn 边界创建新会话线索",
+        "pi": "可从早期消息建新会话文件，另有同文件 `/tree`",
+        "claudeCode": "官方 SDK 承诺复制对话历史到新 session id，不复制文件系统",
+        "claimIds": [
+          "s01-c09",
+          "s01-c10",
+          "s01-c11"
+        ]
+      }
+    ]
+  },
+  "runnableCode": {
+    "purpose": "用同一份需求生成选型解释，强制经过 product/source/control 三个轴，而不是做总分排名。",
+    "language": "typescript",
+    "filename": "choose-harness.ts",
+    "code": [
+      "type Need = { matureSurfaces: boolean; inspectCore: boolean; pluginPlatform: boolean; terminalFirst: boolean }",
+      "",
+      "export function choose(n: Need) {",
+      "  if (n.matureSurfaces && !n.inspectCore) return { choice: 'Claude Code', why: 'product maturity' }",
+      "  if (n.terminalFirst && n.inspectCore && !n.pluginPlatform) return { choice: 'Pi', why: 'small open core' }",
+      "  if (n.pluginPlatform && n.inspectCore) return { choice: 'DeepSeek Harness', why: 'composable open runtime' }",
+      "  return { choice: 'evaluate with a task set', why: 'architecture alone cannot decide' }",
+      "}",
+      "",
+      "console.log(choose({ matureSurfaces: false, inspectCore: true, pluginPlatform: true, terminalFirst: false }))"
+    ],
+    "run": [
+      "npx tsx choose-harness.ts"
+    ],
+    "expected": [
+      "{ choice: 'DeepSeek Harness', why: 'composable open runtime' }"
+    ],
+    "warning": "这只是课程决策树。真实选型必须增加固定任务集、安全威胁模型、成本、延迟、人工审批成本和维护能力。",
+    "claimIds": [
+      "s01-c19"
+    ]
+  },
+  "sourceDiff": {
+    "from": "功能清单：三者都能读文件、跑 Bash、用子 Agent",
+    "to": "契约对比：谁拥有运行时边界，什么是公开事实，什么只能视为产品行为",
+    "changes": [
+      {
+        "before": "Claude Code 是闭源的",
+        "after": "它有公开仓库和公开 plugin/SDK 契约，但公开仓库不是 MIT 的完整核心源码。"
+      },
+      {
+        "before": "Pi 没有安全能力",
+        "after": "Pi 默认不内置限权系统，官方给出 extension 与外部容器/沙箱模式；必须按部署配置评估。"
+      },
+      {
+        "before": "DSH 沙箱了一切",
+        "after": "DSH 锁定版的内置 sandbox 明确以文件效应为词汇边界，其他隔离需替换执行世界或额外机制。"
+      },
+      {
+        "before": "三者的 turn/fork/plugin 可以直接横向对应",
+        "after": "比较可观测事件、生命周期和授权边界，不用名词相同代替语义证据。"
+      }
+    ],
+    "claimIds": [
+      "s01-c04",
+      "s01-c05",
+      "s01-c13",
+      "s01-c15"
+    ]
+  },
+  "trace": {
+    "scenario": "把‘修复这个仓库’交给三者时，你能从公开证据确定什么",
+    "rows": [
+      {
+        "stage": "进入任务",
+        "deepseekHarness": "Web 新会话或 headless 任务",
+        "claudeCode": "Terminal/IDE/Desktop/Web/SDK",
+        "pi": "TUI/print/RPC/SDK",
+        "certainty": "officially documented"
+      },
+      {
+        "stage": "请求模型",
+        "deepseekHarness": "LLM seam -> selected adapter",
+        "claudeCode": "官方说明同一 engine/agent loop，不推断内部类",
+        "pi": "pi-agent-core -> pi-ai provider",
+        "certainty": "DSH/Pi source; Claude product contract"
+      },
+      {
+        "stage": "执行工具",
+        "deepseekHarness": "tools waterfalls -> executor/sandbox",
+        "claudeCode": "permissions + tool/sandbox product behavior",
+        "pi": "agent tool hooks -> tool; default process authority",
+        "certainty": "different public depth"
+      },
+      {
+        "stage": "持久化",
+        "deepseekHarness": "append-only events -> configured persistence",
+        "claudeCode": "session transcript with resume/fork contract",
+        "pi": "JSONL entry tree",
+        "certainty": "do not infer identical formats"
+      },
+      {
+        "stage": "并行工作",
+        "deepseekHarness": "subagent provider/workflow seam",
+        "claudeCode": "subagents/teams/background agents",
+        "pi": "extension/SDK or adjacent pi-chat composition",
+        "certainty": "capability exists at different ownership layers"
+      }
+    ],
+    "lesson": "一条用户轨迹可以看起来相似，但‘谁记录状态、谁强制权限、谁能替换执行世界’决定了系统能否被审计和二次开发。",
+    "claimIds": [
+      "s01-c01",
+      "s01-c02",
+      "s01-c03",
+      "s01-c09",
+      "s01-c11",
+      "s01-c16",
+      "s01-c17",
+      "s01-c18"
+    ]
+  },
+  "officialEvidence": {
+    "versionWarning": "DSH 结论锁定 47f9438；Pi 结论锁定 6f707eb，同时说明当前仓库身份；Claude Code 是 verifiedAt 时点的官方文档快照，URL 内容可后续变更。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "DSH architecture",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/architecture.md",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "A",
+        "label": "Pi repository README",
+        "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md",
+        "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+        "path": "README.md",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "A",
+        "label": "Pi agent core event flow",
+        "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/agent/README.md",
+        "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+        "path": "packages/agent/README.md",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "B",
+        "label": "Claude Code overview",
+        "url": "https://code.claude.com/docs/en/overview",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "B",
+        "label": "Claude Code permissions",
+        "url": "https://code.claude.com/docs/en/permissions",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "B",
+        "label": "Claude Code sandboxing",
+        "url": "https://code.claude.com/docs/en/sandboxing",
+        "verifiedAt": "2026-08-13"
+      },
+      {
+        "tier": "B",
+        "label": "Claude Agent SDK",
+        "url": "https://code.claude.com/docs/en/agent-sdk/overview",
+        "verifiedAt": "2026-08-13"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "choice": "Claude Code",
+        "optimizesFor": "产品完整度、多界面连续性、管理与即用编码工作流",
+        "givesUp": "不提供与 MIT 完整核心源码同等的内部审计和替换自由",
+        "claimIds": [
+          "s01-c01",
+          "s01-c04"
+        ]
+      },
+      {
+        "choice": "Pi",
+        "optimizesFor": "小核心、终端体验、multi-provider 和同进程 TypeScript 扩展",
+        "givesUp": "默认不提供内置权限隔离，大规模组合需要 extension/SDK/外部项目",
+        "claimIds": [
+          "s01-c02",
+          "s01-c08",
+          "s01-c15",
+          "s01-c18"
+        ]
+      },
+      {
+        "choice": "DeepSeek Harness",
+        "optimizesFor": "配置化插件树、可替换 seam、事件源会话和多入口组装",
+        "givesUp": "概念和包数更多，且 developer preview 把兼容、运维与验证成本留给采用者",
+        "claimIds": [
+          "s01-c03",
+          "s01-c05",
+          "s01-c19"
+        ]
+      }
+    ],
+    "decisionRule": "先设定威胁模型和任务集，再比较成功率、延迟、成本、安全边界、人工干预率和维护成本。架构只能解释取舍，不能代替评测。",
+    "claimIds": [
+      "s01-c19"
+    ]
+  },
+  "lab": {
+    "title": "为一家团队做可证伪选型",
+    "brief": "20 名工程师，同时需要交互编码和 CI 自动化；代码含生产凭据，两名工程师要开发内部工具与安全策略。",
+    "tasks": [
+      "写出五个任务的固定任务集，至少包含多文件修复、长任务恢复、未信任仓库、多 Agent 并发与自定义 provider。",
+      "为每个任务记录 success@1、人工审批数、越权阻断、耗时、模型成本与恢复结果。",
+      "将三者的每项结论标成 A/B/E：源码事实、官方产品契约或你的评测推断。",
+      "提供一个首选与一个退出条件：哪个指标失败时，你会改选另一套系统？"
+    ],
+    "acceptance": [
+      "不用 GitHub stars 或‘模型更强’替代任务证据",
+      "单独审查 permission 与 sandbox",
+      "区分对话 fork 与文件系统回滚",
+      "每个选型结论有可观测退出条件"
+    ],
+    "claimIds": [
+      "s01-c10",
+      "s01-c13",
+      "s01-c14",
+      "s01-c15",
+      "s01-c19"
+    ]
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Claude Code 没有公开仓库，所以什么都不能扩展。",
+        "correction": "有公开仓库、plugins、hooks、MCP、subagents 和 Agent SDK 契约；准确说法是公开仓库不是 MIT 的完整核心实现。",
+        "claimIds": [
+          "s01-c04",
+          "s01-c08",
+          "s01-c17"
+        ]
+      },
+      {
+        "wrong": "Pi 就是旧 `badlogic/pi-mono`，或只支持 Anthropic。",
+        "correction": "当前主仓库是 `earendil-works/pi`，旧地址跳转；`pi-ai` 明确是 multi-provider API。",
+        "claimIds": [
+          "s01-c12",
+          "s01-c20"
+        ]
+      },
+      {
+        "wrong": "DeepSeek Harness 是 Claude Code 的开源复制品。",
+        "correction": "公开架构显示它以 Cordis 插件树、service/event/effect 和事件源会话组织运行时；功能重叠不等于架构复制。",
+        "claimIds": [
+          "s01-c05",
+          "s01-c09"
+        ]
+      },
+      {
+        "wrong": "Pi 可扩展权限门禁，所以默认就已隔离。",
+        "correction": "Extension 可实现决策门禁，但官方明说默认以启动进程权限运行；隔离需要外部沙箱或完整工具路由。",
+        "claimIds": [
+          "s01-c15"
+        ]
+      },
+      {
+        "wrong": "Claude Code 的 permission、DSH 的 approval 和 Pi extension 的 confirm 是同一安全边界。",
+        "correction": "它们都可参与决策，但 OS 级强制、默认权限、网络范围和 fail-closed 契约不同，必须分别阅读。",
+        "claimIds": [
+          "s01-c13",
+          "s01-c14",
+          "s01-c15"
+        ]
+      },
+      {
+        "wrong": "架构更漂亮就一定有更高任务成功率。",
+        "correction": "成功率是模型、prompt、tools、runtime、task set 和验证策略的联合结果，必须实测。",
+        "claimIds": [
+          "s01-c19"
+        ]
+      }
+    ]
+  },
+  "interview": {
+    "mode": "focus",
+    "recommendedDurationMinutes": 30,
+    "answerStrategy": [
+      "先说比较轴，不先表态喜欢哪个",
+      "每个系统至少给一个机制、一个优势、一个限制",
+      "说 Claude Code 时主动声明只用公开产品契约",
+      "最后给出带约束的选型，不做绝对排名"
+    ],
+    "questionBank": "content/interview-comparison.json",
+    "questionIds": [
+      "cmp-q01",
+      "cmp-q02",
+      "cmp-q03",
+      "cmp-q04",
+      "cmp-q05",
+      "cmp-q06",
+      "cmp-q07",
+      "cmp-q08",
+      "cmp-q09",
+      "cmp-q10",
+      "cmp-q11",
+      "cmp-q12"
+    ],
+    "redFlags": [
+      "把公开仓库与完整开源运行时混为一谈",
+      "宣称未公开的 Claude Code 内部类或调度算法",
+      "把 approval 当 sandbox",
+      "忽略 DSH developer preview 和 Pi 默认全进程权限",
+      "不定义 turn/fork/plugin 就直接比较"
+    ],
+    "claimIds": [
+      "s01-c04",
+      "s01-c05",
+      "s01-c13",
+      "s01-c14",
+      "s01-c15",
+      "s01-c19"
+    ],
+    "questions": [
+      {
+        "id": "s01-q01",
+        "question": "DeepSeek Harness、Claude Code 与 Pi 应该如何比较，而不滑向功能表？",
+        "shortAnswer": "先比较运行时责任、扩展模型、状态与安全边界，再区分官方事实和课程推断。",
+        "longAnswer": "DSH 的明确差异是 Cordis 插件生命周期、append-only session 与 capability seams；产品成熟度和具体功能应按各自版本证据回答，不能从一个仓库外推全部产品行为。",
+        "rubric": {
+          "strong": "给出相同维度、锁定版本、源码证据和适用边界。",
+          "partial": "能说出差异但混合架构与产品功能。",
+          "weak": "只说哪个更强或罗列功能。"
+        },
+        "commonMistakes": [
+          "把闭源 Claude Code 的不可见内部实现当作已证实事实。",
+          "把 Pi 的公开设计等同于所有同名项目。"
+        ],
+        "followUps": [
+          "Cordis 的 Scope/Effect 相比普通插件注册多解决了什么？",
+          "为什么课程不重写官方 219 个包？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "DSH architecture",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/architecture.md",
+            "verifiedAt": "2026-08-13"
+          },
+          {
+            "tier": "A",
+            "label": "Pi repository README",
+            "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md",
+            "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+            "path": "README.md",
+            "verifiedAt": "2026-08-13"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s01-c01",
+      "statement": "Claude Code 当前官方入口包括 Terminal、IDE、Desktop 和 Web，并公开 Agent SDK 与非交互自动化。",
+      "kind": "official-product-fact",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Code overview",
+          "url": "https://code.claude.com/docs/en/overview",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "B",
+          "label": "Claude Agent SDK overview",
+          "url": "https://code.claude.com/docs/en/agent-sdk/overview",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c02",
+      "statement": "Pi 官方定位为 minimal terminal coding harness，并提供 SDK、RPC 和 JSON event stream 等程序化入口。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "Pi documentation index",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/index.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "packages/coding-agent/docs/index.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c03",
+      "statement": "DSH 锁定版官方随库入口是 Web 与 headless；官方未随库交付原生 Desktop 应用。",
+      "kind": "official-source-plus-bounded-absence",
+      "currentOrInference": "current-at-pinned-version",
+      "boundary": "仅指锁定仓库随库交付，不排除社区外置界面。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH CLI entry modes",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/apps/cli/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "apps/cli/README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c04",
+      "statement": "DSH 与 Pi 的锁定核心仓库是 MIT；Claude Code 公开仓库当前许可为 all rights reserved/商业条款，且不展示与前两者同等的完整运行时源码树。",
+      "kind": "official-source-fact-and-bounded-inference",
+      "currentOrInference": "mixed",
+      "boundary": "不声称 Claude Code 没有公开仓库或不能扩展；只区分完整核心可审计性与产品扩展契约。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH MIT license",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/LICENSE",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "LICENSE",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "Pi MIT license",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/LICENSE",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "LICENSE",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "B",
+          "label": "Claude Code repository license",
+          "url": "https://github.com/anthropics/claude-code/blob/be90077c6a353f292fa612d97173865a9ab21b83/LICENSE.md",
+          "commit": "be90077c6a353f292fa612d97173865a9ab21b83",
+          "path": "LICENSE.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "E",
+          "label": "对公开仓库文件树与完整核心源码可审计性的限定归纳",
+          "url": "https://github.com/anthropics/claude-code/tree/be90077c6a353f292fa612d97173865a9ab21b83",
+          "commit": "be90077c6a353f292fa612d97173865a9ab21b83",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c05",
+      "statement": "DSH 锁定版是 Cordis 插件树，loop 自身也是可替换插件；其 step 为一次模型请求加工具执行，turn 可包含多个 step。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH architecture and turn flow",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/architecture.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c06",
+      "statement": "Pi agent core 公开状态、tool loop 与 event stream，文档中的 turn 是一次模型回应及工具执行。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "Pi agent core event flow",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/agent/README.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "packages/agent/README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c07",
+      "statement": "Claude Agent SDK 官方文档承诺与 Claude Code 共享工具、agent loop 与 context management；这不证明未公开的内部事件或类设计。",
+      "kind": "official-product-fact-with-boundary",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Agent SDK overview",
+          "url": "https://code.claude.com/docs/en/agent-sdk/overview",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c08",
+      "statement": "Claude Code plugin 公开契约可打包 skills/agents/hooks/MCP 等；Pi TypeScript extension 可注册工具、命令、UI 与事件拦截。",
+      "kind": "official-public-contract",
+      "currentOrInference": "mixed-current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Code plugins",
+          "url": "https://code.claude.com/docs/en/plugins",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "Pi extensions",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/extensions.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "packages/coding-agent/docs/extensions.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c09",
+      "statement": "DSH 使用 append-only SessionEvent log 投影模型历史，fork 仅在稳定边界；Pi 式同会话文件 entry tree 在锁定版明确延后。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH session log and limitations",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/session/README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c10",
+      "statement": "Claude Agent SDK 官方承诺 session continue/resume/fork，并明确 fork 对话历史而不是文件系统。",
+      "kind": "official-product-fact",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Agent SDK sessions",
+          "url": "https://code.claude.com/docs/en/agent-sdk/sessions",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c11",
+      "statement": "Pi 会话是 JSONL entry tree，支持同文件 tree navigation 与新文件 fork/clone。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "Pi sessions",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/sessions.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "packages/coding-agent/docs/sessions.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "Pi session file format",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/session-format.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "packages/coding-agent/docs/session-format.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c12",
+      "statement": "DSH 有 DeepSeek 直连与 pi-ai adapter；Pi 是 multi-provider；Claude Code overview 说明 CLI 与 VS Code 可使用第三方 provider。",
+      "kind": "official-public-contract",
+      "currentOrInference": "mixed-current",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH DeepSeek adapter",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/llm/llm-deepseek/README.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "Pi repository packages",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "README.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "B",
+          "label": "Claude Code surfaces and third-party providers",
+          "url": "https://code.claude.com/docs/en/overview",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c13",
+      "statement": "DSH 锁定版的 approval 与 sandbox 分层；sandbox fail closed，但内建词汇只承诺文件效应约束。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH approval",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/interaction/user-approval/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/interaction/user-approval/README.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "DSH sandbox",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/sandbox/sandbox/README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c14",
+      "statement": "Claude Code 官方文档说明 deny/ask/allow 权限规则和 Bash OS-level sandbox，并公开了网络、TLS、socket、文件写路径与平台支持限制。",
+      "kind": "official-product-fact",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Code permissions",
+          "url": "https://code.claude.com/docs/en/permissions",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "B",
+          "label": "Claude Code sandboxing limitations",
+          "url": "https://code.claude.com/docs/en/sandboxing",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c15",
+      "statement": "Pi 默认不内置限制文件、进程、网络或凭据访问的 permission system，并建议需要更强边界时使用容器/沙箱。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "Pi permissions and containerization",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md#permissions--containerization",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c16",
+      "statement": "DSH 锁定版公开 subagent provider seam 和 dynamic workflow engine，workflow 当前没有 journaling/resume。",
+      "kind": "official-source-fact",
+      "currentOrInference": "current-at-pinned-version",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "DSH subagent family",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/subagent/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/subagent/README.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "DSH workflow limitations",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/workflow/workflow/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/workflow/workflow/README.md",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c17",
+      "statement": "Claude Code 当前官方文档提供 subagents、agent teams/background agents、Agent SDK 和 schedules。",
+      "kind": "official-product-fact",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "Claude Code overview capabilities",
+          "url": "https://code.claude.com/docs/en/overview#what-you-can-do",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "B",
+          "label": "Claude Code subagents",
+          "url": "https://code.claude.com/docs/en/sub-agents",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c18",
+      "statement": "Pi 核心仓库将产品定位在可扩展单 Agent terminal harness，并将 chat automation/workflows 指向独立 pi-chat；本章因此不宣称它有与 DSH 同构的内置多 Agent seam。",
+      "kind": "official-source-plus-bounded-inference",
+      "currentOrInference": "mixed",
+      "boundary": "Pi extension/SDK 可构建多 Agent；这里比较的是核心仓库对外承诺的一级抽象。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "Pi repository scope and pi-chat pointer",
+          "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "path": "README.md",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "E",
+          "label": "对核心一级抽象的限定对比",
+          "url": "https://github.com/earendil-works/pi/tree/6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c19",
+      "statement": "从公开架构无法推导三者的绝对任务成功率；选型必须在相同任务集、模型、安全边界与资源条件下实测。",
+      "kind": "course-inference",
+      "currentOrInference": "inference",
+      "boundary": "这是评测方法论，不是对三者性能相等的声称。",
+      "evidence": [
+        {
+          "tier": "E",
+          "label": "本课程的系统选型原则",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "s01-c20",
+      "statement": "Pi 的当前官方仓库是 `earendil-works/pi`；历史地址 `badlogic/pi-mono` 在 verifiedAt 时跳转到当前仓库。",
+      "kind": "official-repository-fact",
+      "currentOrInference": "current",
+      "evidence": [
+        {
+          "tier": "B",
+          "label": "历史 Pi 仓库的 GitHub 跳转",
+          "url": "https://github.com/badlogic/pi-mono",
+          "verifiedAt": "2026-08-13"
+        },
+        {
+          "tier": "A",
+          "label": "当前 Pi 锁定仓库",
+          "url": "https://github.com/earendil-works/pi/tree/6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b",
+          "verifiedAt": "2026-08-13"
+        }
+      ]
+    }
+  ]
+}

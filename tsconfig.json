@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/mini-dsh" },
+    { "path": "./apps/web" }
+  ]
+}

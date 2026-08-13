@@ -1,0 +1,19 @@
+{
+  "courseVersion": "0.1.0",
+  "verifiedAt": "2026-08-13",
+  "deepseekHarness": {
+    "version": "0.1.0-rc.5",
+    "commit": "47f943859bef60e4160492346772ded9b24f765a",
+    "repository": "https://github.com/deepseek-ai/deepseek-harness",
+    "status": "developer-preview"
+  },
+  "benchmark": {
+    "repository": "https://github.com/shareAI-lab/learn-claude-code",
+    "commit": "eb4307f4e495d2ed22699e1e5682eb55f8076ade"
+  },
+  "cordisPaper": {
+    "title": "A Programming Paradigm for Spatiotemporal Composability",
+    "repository": "https://github.com/cordiverse/paper",
+    "status": "preprint-under-active-revision"
+  }
+}

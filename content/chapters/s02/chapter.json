@@ -1,0 +1,197 @@
+{
+  "meta": {
+    "id": "s02",
+    "slug": "agent-loop",
+    "title": "最小 Agent Loop",
+    "artifact": "runnable",
+    "summary": "模型只提出下一步，Harness 循环负责请求、执行工具、回填观察并判断停止。",
+    "learningOutcomes": [
+      "解释最小 Agent Loop解决的工程问题",
+      "运行 lessons/s02-agent-loop 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "模型只提出下一步，Harness 循环负责请求、执行工具、回填观察并判断停止。"
+  },
+  "problem": {
+    "question": "单次聊天补全不会替你执行工具，也不能解释任务为何继续或结束。"
+  },
+  "mechanism": {
+    "steps": [
+      "把 user message 写入状态",
+      "按 step 构造模型请求",
+      "把 tool call 交给执行器并回填 result",
+      "无 tool call 或达到上限时以明确 reason 结束 turn"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：最小 Agent Loop",
+    "filename": "lessons/s02-agent-loop/code.ts",
+    "language": "typescript",
+    "code": "export type Message = { role: 'user' | 'assistant' | 'tool'; content: string }\nexport type Response = { text?: string; tool?: { name: string; input: unknown } }\n\nexport type Model = (step: number, messages: readonly Message[]) => Promise<Response>\nexport type Execute = (name: string, input: unknown) => Promise<string>\n\nexport async function runLoop(\n  prompt: string,\n  model: Model,\n  execute: Execute,\n  maxSteps = 8,\n): Promise<Message[]> {\n  const messages: Message[] = [{ role: 'user', content: prompt }]\n  for (let step = 0; step < maxSteps; step += 1) {\n    const response = await model(step, messages)\n    if (response.text) {\n      messages.push({ role: 'assistant', content: response.text })\n      return messages\n    }\n    if (response.tool) {\n      messages.push({ role: 'assistant', content: `call ${response.tool.name}` })\n      messages.push({ role: 'tool', content: await execute(response.tool.name, response.tool.input) })\n    }\n  }\n  throw new Error('step limit exceeded')\n}\n\nexport async function run(prompt: string): Promise<Message[]> {\n  return runLoop(\n    prompt,\n    async (step, messages) => step === 0\n      ? { tool: { name: 'echo', input: messages[0]?.content ?? '' } }\n      : { text: `Observed: ${messages.at(-1)?.content}` },\n    async (name, input) => {\n      if (name !== 'echo') throw new Error(`unknown tool: ${name}`)\n      return String(input)\n    },\n  )\n}\n\nif (import.meta.main) console.log(await run('hello harness'))\n",
+    "testFilename": "lessons/s02-agent-loop/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { run, runLoop } from './code.js'\n\nit('runs the minimal model-tool-model loop', async () => {\n  expect((await run('hello')).map((message) => message.role)).toEqual([\n    'user', 'assistant', 'tool', 'assistant',\n  ])\n})\n\nit('stops a runaway turn at the configured step limit', async () => {\n  await expect(runLoop('loop', async () => ({ tool: { name: 'echo', input: 'again' } }), async () => 'again', 2))\n    .rejects.toThrow('step limit exceeded')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s02-agent-loop/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "/dev/null",
+    "to": "lessons/s02-agent-loop/code.ts",
+    "patch": "diff --git a/lessons/s02-agent-loop/code.ts b/lessons/s02-agent-loop/code.ts\nnew file mode 100644\nindex 0000000..252ad36\n--- /dev/null\n+++ b/lessons/s02-agent-loop/code.ts\n@@ -0,0 +1,41 @@\n+export type Message = { role: 'user' | 'assistant' | 'tool'; content: string }\n+export type Response = { text?: string; tool?: { name: string; input: unknown } }\n+\n+export type Model = (step: number, messages: readonly Message[]) => Promise<Response>\n+export type Execute = (name: string, input: unknown) => Promise<string>\n+\n+export async function runLoop(\n+  prompt: string,\n+  model: Model,\n+  execute: Execute,\n+  maxSteps = 8,\n+): Promise<Message[]> {\n+  const messages: Message[] = [{ role: 'user', content: prompt }]\n+  for (let step = 0; step < maxSteps; step += 1) {\n+    const response = await model(step, messages)\n+    if (response.text) {\n+      messages.push({ role: 'assistant', content: response.text })\n+      return messages\n+    }\n+    if (response.tool) {\n+      messages.push({ role: 'assistant', content: `call ${response.tool.name}` })\n+      messages.push({ role: 'tool', content: await execute(response.tool.name, response.tool.input) })\n+    }\n+  }\n+  throw new Error('step limit exceeded')\n+}\n+\n+export async function run(prompt: string): Promise<Message[]> {\n+  return runLoop(\n+    prompt,\n+    async (step, messages) => step === 0\n+      ? { tool: { name: 'echo', input: messages[0]?.content ?? '' } }\n+      : { text: `Observed: ${messages.at(-1)?.content}` },\n+    async (name, input) => {\n+      if (name !== 'echo') throw new Error(`unknown tool: ${name}`)\n+      return String(input)\n+    },\n+  )\n+}\n+\n+if (import.meta.main) console.log(await run('hello harness'))\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 最小 Agent Loop 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "把 user message 写入状态"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "按 step 构造模型请求"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "把 tool call 交给执行器并回填 result"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "无 tool call 或达到上限时以明确 reason 结束 turn"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Agent Loop 包说明",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent-loop/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/core/agent-loop/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Core subsystem",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/core.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/subsystems/core.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "最小 Agent Loop",
+        "judgment": "循环越小越容易证明停止与错误语义，但复杂策略必须通过外部能力接入。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 最小 Agent Loop 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s02-agent-loop/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/core/agent-loop/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s02-agent-loop",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。",
+        "correction": "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s02-q01",
+        "question": "为什么不能把 while(true) + 模型 API 直接称为完整 Harness？",
+        "shortAnswer": "它只解决多步驱动，没有解决可恢复状态、受控执行、生命周期和多入口契约。",
+        "longAnswer": "它只解决多步驱动，没有解决可恢复状态、受控执行、生命周期和多入口契约。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "怎样证明一个 turn 不会无限运行？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Agent Loop 包说明",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent-loop/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/core/agent-loop/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Core subsystem",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/core.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/subsystems/core.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s02-c01",
+      "statement": "模型只提出下一步，Harness 循环负责请求、执行工具、回填观察并判断停止。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Agent Loop 包说明",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent-loop/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/agent-loop/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Core subsystem",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/core.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/subsystems/core.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

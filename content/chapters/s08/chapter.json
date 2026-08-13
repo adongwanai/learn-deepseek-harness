@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s08",
+    "slug": "context-compaction",
+    "title": "Context、Compaction 与信息损失",
+    "artifact": "runnable",
+    "summary": "Session 保存完整事实，Context 只选择本次模型可见投影；Compaction 是有损变换，必须显式记录。",
+    "learningOutcomes": [
+      "解释Context、Compaction 与信息损失解决的工程问题",
+      "运行 lessons/s08-context-compaction 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Session 保存完整事实，Context 只选择本次模型可见投影；Compaction 是有损变换，必须显式记录。"
+  },
+  "problem": {
+    "question": "长任务超过模型窗口时，简单截断可能删除约束、工具因果或尚未解决的目标。"
+  },
+  "mechanism": {
+    "steps": [
+      "保留最近结构化消息",
+      "把较早上下文压成可见 summary",
+      "完整日志不被覆盖",
+      "记录被替换数量与摘要来源"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Context、Compaction 与信息损失",
+    "filename": "lessons/s08-context-compaction/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s07-steering-resume-fork/code.js'\n\nexport interface ContextMessage { id: string; role: 'system' | 'user' | 'assistant'; content: string }\n\nexport function compactMessages(messages: ContextMessage[], keepRecent = 4) {\n  if (!Number.isInteger(keepRecent) || keepRecent < 1) throw new Error('keepRecent must be positive')\n  if (messages.length <= keepRecent) return { messages: [...messages], replaced: 0, summary: '' }\n  const replaced = messages.length - keepRecent\n  const summary = messages.slice(0, replaced).map((message) => `${message.role}: ${message.content}`).join('\\n')\n  return {\n    messages: [{ id: 'compaction', role: 'system' as const, content: `Earlier session summary:\\n${summary}` }, ...messages.slice(replaced)],\n    replaced,\n    summary,\n  }\n}\n\nexport function compactTranscript(lines: string[], keepRecent = 2) {\n  const messages: ContextMessage[] = lines.map((content, index) => ({\n    id: `m${index + 1}`,\n    role: index % 2 === 0 ? 'user' : 'assistant',\n    content,\n  }))\n  return compactMessages(messages, keepRecent)\n}\n",
+    "testFilename": "lessons/s08-context-compaction/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { compactTranscript } from './code.js'\n\nit('makes information loss explicit and preserves recent messages verbatim', () => {\n  const result = compactTranscript(['goal', 'plan', 'tool call', 'tool result'], 2)\n  expect(result.replaced).toBe(2)\n  expect(result.summary).toContain('goal')\n  expect(result.messages.slice(1).map((message) => message.content)).toEqual(['tool call', 'tool result'])\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s08-context-compaction/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s07-steering-resume-fork/code.ts",
+    "to": "lessons/s08-context-compaction/code.ts",
+    "patch": "diff --git a/lessons/s07-steering-resume-fork/code.ts b/lessons/s08-context-compaction/code.ts\nindex 5b7561e..8e3698d 100644\n--- a/lessons/s07-steering-resume-fork/code.ts\n+++ b/lessons/s08-context-compaction/code.ts\n@@ -1,37 +1,24 @@\n-export * from '../s06-session-reconstruction/code.js'\n+export * from '../s07-steering-resume-fork/code.js'\n \n-import { Log } from '../s06-session-reconstruction/code.js'\n+export interface ContextMessage { id: string; role: 'system' | 'user' | 'assistant'; content: string }\n \n-export interface InboxItem { kind: 'steer' | 'follow-up'; text: string }\n-\n-export class Inbox {\n-  private readonly items: InboxItem[] = []\n-  constructor(private readonly log: Log) {}\n-\n-  enqueue(kind: InboxItem['kind'], text: string): void {\n-    this.items.push({ kind, text })\n-    this.log.append('inbox/enqueue', { kind, text })\n+export function compactMessages(messages: ContextMessage[], keepRecent = 4) {\n+  if (!Number.isInteger(keepRecent) || keepRecent < 1) throw new Error('keepRecent must be positive')\n+  if (messages.length <= keepRecent) return { messages: [...messages], replaced: 0, summary: '' }\n+  const replaced = messages.length - keepRecent\n+  const summary = messages.slice(0, replaced).map((message) => `${message.role}: ${message.content}`).join('\\n')\n+  return {\n+    messages: [{ id: 'compaction', role: 'system' as const, content: `Earlier session summary:\\n${summary}` }, ...messages.slice(replaced)],\n+    replaced,\n+    summary,\n   }\n-\n-  consume(kind: InboxItem['kind']): InboxItem[] {\n-    const selected = this.items.filter((item) => item.kind === kind)\n-    for (const item of selected) {\n-      this.items.splice(this.items.indexOf(item), 1)\n-      this.log.append('inbox/consume', item)\n-    }\n-    return selected\n-  }\n-\n-  pending(): readonly InboxItem[] { return this.items }\n }\n \n-export function buildSteeredSession(): { session: Log; fork: Log; pending: string[] } {\n-  const session = new Log()\n-  session.append('turn/start', { turn: 1 })\n-  const inbox = new Inbox(session)\n-  inbox.enqueue('steer', 'inspect tests before editing')\n-  inbox.enqueue('follow-up', 'summarize the evidence')\n-  inbox.consume('steer')\n-  session.append('turn/end', { turn: 1, reason: 'steered' })\n-  return { session, fork: session.fork(), pending: inbox.pending().map((item) => item.text) }\n+export function compactTranscript(lines: string[], keepRecent = 2) {\n+  const messages: ContextMessage[] = lines.map((content, index) => ({\n+    id: `m${index + 1}`,\n+    role: index % 2 === 0 ? 'user' : 'assistant',\n+    content,\n+  }))\n+  return compactMessages(messages, keepRecent)\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Context、Compaction 与信息损失 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "保留最近结构化消息"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "把较早上下文压成可见 summary"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "完整日志不被覆盖"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "记录被替换数量与摘要来源"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Compaction seam",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/compaction/compaction/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 basic compaction",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-basic/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/compaction/compaction-basic/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 tool result pruner",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-tool-result-pruner/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/compaction/compaction-tool-result-pruner/README.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Context、Compaction 与信息损失",
+        "judgment": "压缩延长任务寿命，但摘要会引入信息损失和事实漂移，需要可审计边界。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Context、Compaction 与信息损失 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s08-context-compaction/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/compaction/compaction/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s08-context-compaction",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Compaction 不是删除历史",
+        "correction": "Compaction 不是删除历史；它只改变下一次请求的上下文投影。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s08-q01",
+        "question": "如何设计可调试的 Compaction？",
+        "shortAnswer": "保留原始事件，记录压缩边界与摘要，把最近工具因果保持结构化，并允许比较压缩前后请求。",
+        "longAnswer": "保留原始事件，记录压缩边界与摘要，把最近工具因果保持结构化，并允许比较压缩前后请求。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Compaction 不是删除历史；它只改变下一次请求的上下文投影。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "哪些内容不应由模型摘要替代？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Compaction seam",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/compaction/compaction/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 basic compaction",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-basic/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/compaction/compaction-basic/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 tool result pruner",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-tool-result-pruner/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/compaction/compaction-tool-result-pruner/README.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s08-c01",
+      "statement": "Session 保存完整事实，Context 只选择本次模型可见投影；Compaction 是有损变换，必须显式记录。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Compaction seam",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/compaction/compaction/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 basic compaction",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-basic/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/compaction/compaction-basic/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 tool result pruner",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/compaction/compaction-tool-result-pruner/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/compaction/compaction-tool-result-pruner/README.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

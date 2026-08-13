@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s03",
+    "slug": "tools-adapter",
+    "title": "Tool Registry 与 DeepSeek Adapter",
+    "artifact": "runnable",
+    "summary": "Registry 描述可做什么，Adapter 翻译模型协议；二者通过统一 tool call/result 块相遇。",
+    "learningOutcomes": [
+      "解释Tool Registry 与 DeepSeek Adapter解决的工程问题",
+      "运行 lessons/s03-tools-adapter 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Registry 描述可做什么，Adapter 翻译模型协议；二者通过统一 tool call/result 块相遇。"
+  },
+  "problem": {
+    "question": "把 provider JSON 和业务工具写进同一个循环，会让换模型、校验参数和测试都变困难。"
+  },
+  "mechanism": {
+    "steps": [
+      "Registry 导出稳定 schema",
+      "Adapter 把流式 provider 事件归一化",
+      "执行前解析参数并返回结构化错误",
+      "Fake adapter 让课程无需网络即可复现"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Tool Registry 与 DeepSeek Adapter",
+    "filename": "lessons/s03-tools-adapter/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s02-agent-loop/code.js'\n\nimport { runLoop, type Message, type Response } from '../s02-agent-loop/code.js'\n\nexport interface Tool {\n  description: string\n  execute(input: unknown): Promise<string>\n}\n\nexport type DeepSeekChunk =\n  | { type: 'text-delta'; text: string }\n  | { type: 'tool-call'; name: string; input: unknown }\n  | { type: 'finish'; reason: 'stop' | 'tool-calls' }\n\nexport async function adaptDeepSeek(chunks: AsyncIterable<DeepSeekChunk>): Promise<Response> {\n  let text = ''\n  let tool: Response['tool']\n  let finished = false\n  for await (const chunk of chunks) {\n    if (chunk.type === 'text-delta') text += chunk.text\n    if (chunk.type === 'tool-call') tool = { name: chunk.name, input: chunk.input }\n    if (chunk.type === 'finish') finished = true\n  }\n  if (!finished) throw new Error('provider stream ended without a finish event')\n  return tool ? { tool } : { text }\n}\n\nexport async function runWithRegistry(prompt: string, model: (messages: readonly Message[]) => Promise<Response>) {\n  const tools = new Tools()\n  tools.add('echo', { description: 'Echo input', async execute(input) { return String(input) } })\n  return runLoop(prompt, async (_step, messages) => model(messages), (name, input) => tools.call(name, input))\n}\n\nexport class Tools {\n  private readonly registry = new Map<string, Tool>()\n\n  add(name: string, tool: Tool): void {\n    if (this.registry.has(name)) throw new Error(`duplicate tool: ${name}`)\n    this.registry.set(name, tool)\n  }\n\n  catalog(): Array<{ name: string; description: string }> {\n    return [...this.registry].map(([name, tool]) => ({ name, description: tool.description }))\n  }\n\n  async call(name: string, input: unknown): Promise<string> {\n    const tool = this.registry.get(name)\n    if (!tool) throw new Error(`unknown tool: ${name}`)\n    return tool.execute(input)\n  }\n}\n",
+    "testFilename": "lessons/s03-tools-adapter/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { adaptDeepSeek, Tools } from './code.js'\n\nit('registers and dispatches a tool without loop changes', async () => {\n  const tools = new Tools()\n  tools.add('upper', { description: 'Uppercase text', async execute(input) { return String(input).toUpperCase() } })\n  expect(await tools.call('upper', 'harness')).toBe('HARNESS')\n  expect(tools.catalog()).toEqual([{ name: 'upper', description: 'Uppercase text' }])\n})\n\nit('normalizes DeepSeek stream events behind the adapter boundary', async () => {\n  const response = await adaptDeepSeek((async function* () {\n    yield { type: 'text-delta' as const, text: 'Deep' }\n    yield { type: 'text-delta' as const, text: 'Seek' }\n    yield { type: 'finish' as const, reason: 'stop' as const }\n  })())\n  expect(response).toEqual({ text: 'DeepSeek' })\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s03-tools-adapter/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s02-agent-loop/code.ts",
+    "to": "lessons/s03-tools-adapter/code.ts",
+    "patch": "diff --git a/lessons/s02-agent-loop/code.ts b/lessons/s03-tools-adapter/code.ts\nindex 252ad36..ff8ef5f 100644\n--- a/lessons/s02-agent-loop/code.ts\n+++ b/lessons/s03-tools-adapter/code.ts\n@@ -1,41 +1,51 @@\n-export type Message = { role: 'user' | 'assistant' | 'tool'; content: string }\n-export type Response = { text?: string; tool?: { name: string; input: unknown } }\n-\n-export type Model = (step: number, messages: readonly Message[]) => Promise<Response>\n-export type Execute = (name: string, input: unknown) => Promise<string>\n-\n-export async function runLoop(\n-  prompt: string,\n-  model: Model,\n-  execute: Execute,\n-  maxSteps = 8,\n-): Promise<Message[]> {\n-  const messages: Message[] = [{ role: 'user', content: prompt }]\n-  for (let step = 0; step < maxSteps; step += 1) {\n-    const response = await model(step, messages)\n-    if (response.text) {\n-      messages.push({ role: 'assistant', content: response.text })\n-      return messages\n-    }\n-    if (response.tool) {\n-      messages.push({ role: 'assistant', content: `call ${response.tool.name}` })\n-      messages.push({ role: 'tool', content: await execute(response.tool.name, response.tool.input) })\n-    }\n+export * from '../s02-agent-loop/code.js'\n+\n+import { runLoop, type Message, type Response } from '../s02-agent-loop/code.js'\n+\n+export interface Tool {\n+  description: string\n+  execute(input: unknown): Promise<string>\n+}\n+\n+export type DeepSeekChunk =\n+  | { type: 'text-delta'; text: string }\n+  | { type: 'tool-call'; name: string; input: unknown }\n+  | { type: 'finish'; reason: 'stop' | 'tool-calls' }\n+\n+export async function adaptDeepSeek(chunks: AsyncIterable<DeepSeekChunk>): Promise<Response> {\n+  let text = ''\n+  let tool: Response['tool']\n+  let finished = false\n+  for await (const chunk of chunks) {\n+    if (chunk.type === 'text-delta') text += chunk.text\n+    if (chunk.type === 'tool-call') tool = { name: chunk.name, input: chunk.input }\n+    if (chunk.type === 'finish') finished = true\n   }\n-  throw new Error('step limit exceeded')\n+  if (!finished) throw new Error('provider stream ended without a finish event')\n+  return tool ? { tool } : { text }\n }\n \n-export async function run(prompt: string): Promise<Message[]> {\n-  return runLoop(\n-    prompt,\n-    async (step, messages) => step === 0\n-      ? { tool: { name: 'echo', input: messages[0]?.content ?? '' } }\n-      : { text: `Observed: ${messages.at(-1)?.content}` },\n-    async (name, input) => {\n-      if (name !== 'echo') throw new Error(`unknown tool: ${name}`)\n-      return String(input)\n-    },\n-  )\n+export async function runWithRegistry(prompt: string, model: (messages: readonly Message[]) => Promise<Response>) {\n+  const tools = new Tools()\n+  tools.add('echo', { description: 'Echo input', async execute(input) { return String(input) } })\n+  return runLoop(prompt, async (_step, messages) => model(messages), (name, input) => tools.call(name, input))\n }\n \n-if (import.meta.main) console.log(await run('hello harness'))\n+export class Tools {\n+  private readonly registry = new Map<string, Tool>()\n+\n+  add(name: string, tool: Tool): void {\n+    if (this.registry.has(name)) throw new Error(`duplicate tool: ${name}`)\n+    this.registry.set(name, tool)\n+  }\n+\n+  catalog(): Array<{ name: string; description: string }> {\n+    return [...this.registry].map(([name, tool]) => ({ name, description: tool.description }))\n+  }\n+\n+  async call(name: string, input: unknown): Promise<string> {\n+    const tool = this.registry.get(name)\n+    if (!tool) throw new Error(`unknown tool: ${name}`)\n+    return tool.execute(input)\n+  }\n+}\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Tool Registry 与 DeepSeek Adapter 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "Registry 导出稳定 schema"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "Adapter 把流式 provider 事件归一化"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "执行前解析参数并返回结构化错误"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "Fake adapter 让课程无需网络即可复现"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Tools registry",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/tools/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/core/tools/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 DeepSeek adapter",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/llm/llm-deepseek/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 LLM streaming subsystem",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/llm-streaming.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/subsystems/llm-streaming.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Tool Registry 与 DeepSeek Adapter",
+        "judgment": "统一协议损失部分 provider 特性，但换取 loop 与 provider 解耦和确定性测试。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Tool Registry 与 DeepSeek Adapter 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s03-tools-adapter/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/core/tools/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s03-tools-adapter",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Tool schema 只是模型可见描述，不代表调用已经获批或真实执行。",
+        "correction": "Tool schema 只是模型可见描述，不代表调用已经获批或真实执行。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s03-q01",
+        "question": "为什么 Tool Registry 与模型 Adapter 应当是两个边界？",
+        "shortAnswer": "Registry 管能力与执行，Adapter 管线上协议；分开后工具可跨 provider，provider 可独立演进。",
+        "longAnswer": "Registry 管能力与执行，Adapter 管线上协议；分开后工具可跨 provider，provider 可独立演进。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Tool schema 只是模型可见描述，不代表调用已经获批或真实执行。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "流式 tool arguments 不完整时应在哪一层缓冲？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Tools registry",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/tools/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/core/tools/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 DeepSeek adapter",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/llm/llm-deepseek/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 LLM streaming subsystem",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/llm-streaming.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/subsystems/llm-streaming.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s03-c01",
+      "statement": "Registry 描述可做什么，Adapter 翻译模型协议；二者通过统一 tool call/result 块相遇。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Tools registry",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/tools/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/tools/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 DeepSeek adapter",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/llm/llm-deepseek/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 LLM streaming subsystem",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/llm-streaming.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/subsystems/llm-streaming.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

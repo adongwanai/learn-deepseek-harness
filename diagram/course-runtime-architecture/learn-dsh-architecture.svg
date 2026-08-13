@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Learn DeepSeek Harness V1 architecture</title>
+  <desc id="desc">Twelve cumulative lessons feed a teaching runtime, while a separate workbench launches and extends the pinned official DeepSeek Harness.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#1e293b" stroke-width=".5"/></pattern>
+    <marker id="arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#22d3ee"/></marker>
+    <marker id="arrow-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#34d399"/></marker>
+    <marker id="arrow-amber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#fbbf24"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;letter-spacing:0;fill:#f8fafc}.title{font-size:18px;font-weight:700}.sub{font-size:10px;fill:#94a3b8}.label{font-size:12px;font-weight:600}.small{font-size:9px;fill:#94a3b8}.tiny{font-size:8px;fill:#cbd5e1}.region{fill:none;stroke-width:1;stroke-dasharray:8 4}.box{stroke-width:1.5}.line{fill:none;stroke-width:2}
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#0f172a"/><rect width="1200" height="760" fill="url(#grid)"/>
+  <text x="40" y="42" class="title">LEARN DEEPSEEK HARNESS · V1 DELIVERY BOUNDARY</text>
+  <text x="40" y="62" class="sub">Build the mechanisms once · verify every boundary · graduate into the pinned official runtime</text>
+
+  <rect x="35" y="92" width="1130" height="190" rx="10" class="region" stroke="#22d3ee"/>
+  <text x="52" y="114" class="small" fill="#22d3ee">12 CUMULATIVE COURSE SNAPSHOTS</text>
+  <path d="M147 184H1054" class="line" stroke="#22d3ee" marker-end="url(#arrow-cyan)"/>
+  <g>
+    <rect x="58" y="138" width="90" height="92" rx="5" fill="#0f172a"/><rect x="58" y="138" width="90" height="92" rx="5" class="box" fill="rgba(8,51,68,.55)" stroke="#22d3ee"/><text x="103" y="165" class="label" text-anchor="middle">S01</text><text x="103" y="184" class="small" text-anchor="middle">Compare</text><text x="103" y="202" class="tiny" text-anchor="middle">DSH / Claude</text><text x="103" y="215" class="tiny" text-anchor="middle">Code / Pi</text>
+    <rect x="177" y="138" width="120" height="92" rx="5" fill="#0f172a"/><rect x="177" y="138" width="120" height="92" rx="5" class="box" fill="rgba(8,51,68,.55)" stroke="#22d3ee"/><text x="237" y="165" class="label" text-anchor="middle">S02-S05</text><text x="237" y="184" class="small" text-anchor="middle">Executable spine</text><text x="237" y="202" class="tiny" text-anchor="middle">Loop · Tools · Cordis</text><text x="237" y="215" class="tiny" text-anchor="middle">Turn · Step · Waterfall</text>
+    <rect x="326" y="138" width="120" height="92" rx="5" fill="#0f172a"/><rect x="326" y="138" width="120" height="92" rx="5" class="box" fill="rgba(76,29,149,.45)" stroke="#a78bfa"/><text x="386" y="165" class="label" text-anchor="middle">S06-S08</text><text x="386" y="184" class="small" text-anchor="middle">Recoverable state</text><text x="386" y="202" class="tiny" text-anchor="middle">Log · Reconstruct</text><text x="386" y="215" class="tiny" text-anchor="middle">Fork · Compact</text>
+    <rect x="475" y="138" width="120" height="92" rx="5" fill="#0f172a"/><rect x="475" y="138" width="120" height="92" rx="5" class="box" fill="rgba(136,19,55,.42)" stroke="#fb7185"/><text x="535" y="165" class="label" text-anchor="middle">S09-S10</text><text x="535" y="184" class="small" text-anchor="middle">Execution safety</text><text x="535" y="202" class="tiny" text-anchor="middle">Barrier · Cancel</text><text x="535" y="215" class="tiny" text-anchor="middle">Policy · Sandbox seam</text>
+    <rect x="624" y="138" width="120" height="92" rx="5" fill="#0f172a"/><rect x="624" y="138" width="120" height="92" rx="5" class="box" fill="rgba(6,78,59,.48)" stroke="#34d399"/><text x="684" y="165" class="label" text-anchor="middle">S11</text><text x="684" y="184" class="small" text-anchor="middle">Coordination</text><text x="684" y="202" class="tiny" text-anchor="middle">Subagent · Goal</text><text x="684" y="215" class="tiny" text-anchor="middle">Job · Workflow</text>
+    <rect x="773" y="138" width="120" height="92" rx="5" fill="#0f172a"/><rect x="773" y="138" width="120" height="92" rx="5" class="box" fill="rgba(120,53,15,.38)" stroke="#fbbf24"/><text x="833" y="165" class="label" text-anchor="middle">S12</text><text x="833" y="184" class="small" text-anchor="middle">Graduation</text><text x="833" y="202" class="tiny" text-anchor="middle">Official plugin</text><text x="833" y="215" class="tiny" text-anchor="middle">Profile smoke</text>
+    <rect x="922" y="138" width="208" height="92" rx="5" fill="#0f172a"/><rect x="922" y="138" width="208" height="92" rx="5" class="box" fill="rgba(30,41,59,.65)" stroke="#94a3b8"/><text x="1026" y="165" class="label" text-anchor="middle">Every chapter ships</text><text x="1026" y="184" class="small" text-anchor="middle">real code + test + trace</text><text x="1026" y="202" class="tiny" text-anchor="middle">exact diff · lab · interview</text><text x="1026" y="215" class="tiny" text-anchor="middle">pinned source evidence</text>
+  </g>
+
+  <path d="M386 282V330" class="line" stroke="#22d3ee" marker-end="url(#arrow-cyan)"/><path d="M833 282V330" class="line" stroke="#fbbf24" marker-end="url(#arrow-amber)"/>
+
+  <rect x="35" y="330" width="720" height="354" rx="10" class="region" stroke="#34d399"/>
+  <text x="52" y="352" class="small" fill="#34d399">TEACHING IMPLEMENTATION · MINI DSH · NOT OFFICIAL</text>
+  <rect x="64" y="390" width="170" height="70" rx="6" fill="#0f172a"/><rect x="64" y="390" width="170" height="70" rx="6" class="box" fill="rgba(8,51,68,.52)" stroke="#22d3ee"/><text x="149" y="419" class="label" text-anchor="middle">Agent Loop</text><text x="149" y="438" class="small" text-anchor="middle">turn / step / cancellation</text>
+  <rect x="292" y="390" width="170" height="70" rx="6" fill="#0f172a"/><rect x="292" y="390" width="170" height="70" rx="6" class="box" fill="rgba(6,78,59,.48)" stroke="#34d399"/><text x="377" y="419" class="label" text-anchor="middle">Tool Pipeline</text><text x="377" y="438" class="small" text-anchor="middle">registry / barrier / policy</text>
+  <rect x="520" y="390" width="170" height="70" rx="6" fill="#0f172a"/><rect x="520" y="390" width="170" height="70" rx="6" class="box" fill="rgba(76,29,149,.45)" stroke="#a78bfa"/><text x="605" y="419" class="label" text-anchor="middle">Session Log</text><text x="605" y="438" class="small" text-anchor="middle">replay / resume / fork</text>
+  <path d="M234 425H292" class="line" stroke="#34d399" marker-end="url(#arrow-emerald)"/><path d="M462 425H520" class="line" stroke="#34d399" marker-end="url(#arrow-emerald)"/>
+  <rect x="64" y="510" width="626" height="124" rx="6" fill="#0f172a"/><rect x="64" y="510" width="626" height="124" rx="6" class="box" fill="rgba(30,41,59,.58)" stroke="#94a3b8"/><text x="88" y="540" class="label">Integrated teaching seams</text><text x="88" y="565" class="small">Cordis-like lifecycle · request waterfall · steering inbox · request-surface compaction</text><text x="88" y="588" class="small">subagent settlement · goals/jobs/workflow · JSON-RPC teaching protocol</text><text x="88" y="613" class="tiny">Boundary: course simplifications are labeled; external effects are not rolled back; OS sandbox is not reimplemented.</text>
+
+  <rect x="790" y="330" width="375" height="354" rx="10" class="region" stroke="#fbbf24"/>
+  <text x="807" y="352" class="small" fill="#fbbf24">PINNED OFFICIAL RUNTIME · 47f9438 · RC.5</text>
+  <rect x="820" y="390" width="315" height="70" rx="6" fill="#0f172a"/><rect x="820" y="390" width="315" height="70" rx="6" class="box" fill="rgba(120,53,15,.38)" stroke="#fbbf24"/><text x="977" y="419" class="label" text-anchor="middle">DSH Workbench</text><text x="977" y="438" class="small" text-anchor="middle">prepare · doctor · web · headless · SDK</text>
+  <path d="M977 460V500" class="line" stroke="#fbbf24" marker-end="url(#arrow-amber)"/>
+  <rect x="820" y="500" width="315" height="70" rx="6" fill="#0f172a"/><rect x="820" y="500" width="315" height="70" rx="6" class="box" fill="rgba(6,78,59,.48)" stroke="#34d399"/><text x="977" y="529" class="label" text-anchor="middle">Real Cordis plugin</text><text x="977" y="548" class="small" text-anchor="middle">ctx.effect · patch/profile · keyless smoke</text>
+  <path d="M977 570V610" class="line" stroke="#fbbf24" marker-end="url(#arrow-amber)"/>
+  <rect x="820" y="610" width="315" height="44" rx="6" fill="#0f172a"/><rect x="820" y="610" width="315" height="44" rx="6" class="box" fill="rgba(30,41,59,.65)" stroke="#94a3b8"/><text x="977" y="637" class="small" text-anchor="middle">Official source remains the behavioral authority</text>
+
+  <text x="40" y="725" class="tiny">V1 excludes: 219-package rewrite · another full coding agent · native desktop shell · 30-chapter encyclopedia</text>
+</svg>

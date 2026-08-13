@@ -1,0 +1,54 @@
+# Project Handoff
+
+Last updated: 2026-08-14 (Asia/Shanghai)
+
+## Objective
+
+面向中文社区交付 12 章高密度、逐章可运行的 Mini DSH 源码课程，以及锁定版本的
+官方 DSH Workbench、源码证据白皮书、面试体系和 GitHub Pages 学习网站。
+V1 明确不包含 30 章全集、完整官方重写或原生桌面壳。
+
+## Current State
+
+- Repository: this repository root
+- Branch: `codex/learn-deepseek-harness`
+- Git history: initial public release is being prepared.
+- Research snapshot: DeepSeek Harness `0.1.0-rc.5`, commit
+  `47f943859bef60e4160492346772ded9b24f765a`.
+- Present implementation areas: `apps/web`, `apps/workbench`,
+  `packages/mini-dsh`, `content`, `docs`, and `lessons`.
+- S02-S11 已形成只能依赖上一章的累计课程链；S12 切换到锁定官方源码，包含
+  keyless profile/plugin smoke 与 SDK 契约。
+- Web 的 Code/Diff 已由真实 lesson 源码生成，内容检查会拒绝占位和源码漂移。
+
+## Current Validation
+
+2026-08-14 最近一次验证：内容契约、TypeScript 和 Vite 生产构建通过；14 个
+Vitest 文件中的 39 个测试与 8 个 Workbench 测试通过。官方锁定源码已成功构建，
+`workbench:doctor` 全部 PASS，真实 Cordis plugin smoke 观察到 `loaded -> disposed`。
+
+```bash
+pnpm content:check
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm workbench:doctor
+```
+
+## Known Risks
+
+- GPT Image 2 概念封面待用户确认视觉参数后生成；技术架构图已完成，不阻塞课程发布。
+- Web 主入口压缩前约 528 kB；后续可按视图拆包，不影响当前正确性。
+- 浏览器 screenshot 子命令在本机卡住；已用 DOM、资源尺寸、可访问树和 1440/390px
+  溢出检查完成替代验收。
+- Credentials were shared in an earlier conversation. Never reproduce them or
+  write them into files, logs, generated assets, commits, or handoff notes.
+- The custom Responses relay does not implement `/responses/compact`. The local
+  Codex configuration now registers it as a compatibility provider so Codex
+  uses its built-in summarization path over ordinary `/responses`. Durable
+  repository state must still remain usable if a conversation cannot resume.
+
+## Next Step
+
+创建首个提交，推送公开 GitHub 仓库并验证 Pages；用户确认后再生成 GPT Image 2
+概念封面。

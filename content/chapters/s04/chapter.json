@@ -1,0 +1,197 @@
+{
+  "meta": {
+    "id": "s04",
+    "slug": "cordis-lifecycle",
+    "title": "Cordis Plugin、Scope 与 Effect",
+    "artifact": "runnable",
+    "summary": "插件把能力装入 Context；Scope 拥有其生命周期，Effect 同时登记副作用与逆操作。",
+    "learningOutcomes": [
+      "解释Cordis Plugin、Scope 与 Effect解决的工程问题",
+      "运行 lessons/s04-cordis-lifecycle 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "插件把能力装入 Context；Scope 拥有其生命周期，Effect 同时登记副作用与逆操作。"
+  },
+  "problem": {
+    "question": "只有 register 没有 dispose 的扩展系统，会留下监听器、服务和子进程，热重载后行为叠加。"
+  },
+  "mechanism": {
+    "steps": [
+      "Context 以服务名形成能力 seam",
+      "Plugin 在 Scope 内安装能力",
+      "Effect 注册 cleanup",
+      "课程 Scope 顺序 await disposer；官方 Cordis 逆序启动清理并可并发等待异步 disposer"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Cordis Plugin、Scope 与 Effect",
+    "filename": "lessons/s04-cordis-lifecycle/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s03-tools-adapter/code.js'\n\nexport class Context {\n  private readonly services = new Map<string, unknown>()\n\n  provide<T>(name: string, service: T): () => void {\n    if (this.services.has(name)) throw new Error(`service already provided: ${name}`)\n    this.services.set(name, service)\n    return () => this.services.delete(name)\n  }\n\n  get<T>(name: string): T {\n    if (!this.services.has(name)) throw new Error(`service unavailable: ${name}`)\n    return this.services.get(name) as T\n  }\n}\n\nexport class Scope {\n  private effects: Array<() => void | Promise<void>> = []\n  private disposed = false\n\n  add(revert: () => void | Promise<void>): void {\n    if (this.disposed) throw new Error('scope already disposed')\n    this.effects.push(revert)\n  }\n\n  async dispose(): Promise<void> {\n    if (this.disposed) return\n    this.disposed = true\n    for (const revert of this.effects.reverse()) await revert()\n    this.effects = []\n  }\n}\n\nexport interface Plugin { apply(context: Context, scope: Scope): void | Promise<void> }\n\nexport async function use(context: Context, plugin: Plugin): Promise<Scope> {\n  const scope = new Scope()\n  await plugin.apply(context, scope)\n  return scope\n}\n",
+    "testFilename": "lessons/s04-cordis-lifecycle/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { Context, Scope, use } from './code.js'\n\nit('reverts effects in reverse registration order', async () => {\n  const order: number[] = []\n  const scope = new Scope()\n  scope.add(() => { order.push(1) })\n  scope.add(() => { order.push(2) })\n  await scope.dispose()\n  expect(order).toEqual([2, 1])\n})\n\nit('binds a plugin-owned capability to its scope', async () => {\n  const context = new Context()\n  const scope = await use(context, { apply(ctx, owner) { owner.add(ctx.provide('answer', 42)) } })\n  expect(context.get<number>('answer')).toBe(42)\n  await scope.dispose()\n  expect(() => context.get('answer')).toThrow('service unavailable')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s04-cordis-lifecycle/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s03-tools-adapter/code.ts",
+    "to": "lessons/s04-cordis-lifecycle/code.ts",
+    "patch": "diff --git a/lessons/s03-tools-adapter/code.ts b/lessons/s04-cordis-lifecycle/code.ts\nindex ff8ef5f..180d883 100644\n--- a/lessons/s03-tools-adapter/code.ts\n+++ b/lessons/s04-cordis-lifecycle/code.ts\n@@ -1,51 +1,41 @@\n-export * from '../s02-agent-loop/code.js'\n+export * from '../s03-tools-adapter/code.js'\n \n-import { runLoop, type Message, type Response } from '../s02-agent-loop/code.js'\n+export class Context {\n+  private readonly services = new Map<string, unknown>()\n \n-export interface Tool {\n-  description: string\n-  execute(input: unknown): Promise<string>\n-}\n-\n-export type DeepSeekChunk =\n-  | { type: 'text-delta'; text: string }\n-  | { type: 'tool-call'; name: string; input: unknown }\n-  | { type: 'finish'; reason: 'stop' | 'tool-calls' }\n-\n-export async function adaptDeepSeek(chunks: AsyncIterable<DeepSeekChunk>): Promise<Response> {\n-  let text = ''\n-  let tool: Response['tool']\n-  let finished = false\n-  for await (const chunk of chunks) {\n-    if (chunk.type === 'text-delta') text += chunk.text\n-    if (chunk.type === 'tool-call') tool = { name: chunk.name, input: chunk.input }\n-    if (chunk.type === 'finish') finished = true\n+  provide<T>(name: string, service: T): () => void {\n+    if (this.services.has(name)) throw new Error(`service already provided: ${name}`)\n+    this.services.set(name, service)\n+    return () => this.services.delete(name)\n   }\n-  if (!finished) throw new Error('provider stream ended without a finish event')\n-  return tool ? { tool } : { text }\n-}\n \n-export async function runWithRegistry(prompt: string, model: (messages: readonly Message[]) => Promise<Response>) {\n-  const tools = new Tools()\n-  tools.add('echo', { description: 'Echo input', async execute(input) { return String(input) } })\n-  return runLoop(prompt, async (_step, messages) => model(messages), (name, input) => tools.call(name, input))\n+  get<T>(name: string): T {\n+    if (!this.services.has(name)) throw new Error(`service unavailable: ${name}`)\n+    return this.services.get(name) as T\n+  }\n }\n \n-export class Tools {\n-  private readonly registry = new Map<string, Tool>()\n+export class Scope {\n+  private effects: Array<() => void | Promise<void>> = []\n+  private disposed = false\n \n-  add(name: string, tool: Tool): void {\n-    if (this.registry.has(name)) throw new Error(`duplicate tool: ${name}`)\n-    this.registry.set(name, tool)\n+  add(revert: () => void | Promise<void>): void {\n+    if (this.disposed) throw new Error('scope already disposed')\n+    this.effects.push(revert)\n   }\n \n-  catalog(): Array<{ name: string; description: string }> {\n-    return [...this.registry].map(([name, tool]) => ({ name, description: tool.description }))\n+  async dispose(): Promise<void> {\n+    if (this.disposed) return\n+    this.disposed = true\n+    for (const revert of this.effects.reverse()) await revert()\n+    this.effects = []\n   }\n+}\n \n-  async call(name: string, input: unknown): Promise<string> {\n-    const tool = this.registry.get(name)\n-    if (!tool) throw new Error(`unknown tool: ${name}`)\n-    return tool.execute(input)\n-  }\n+export interface Plugin { apply(context: Context, scope: Scope): void | Promise<void> }\n+\n+export async function use(context: Context, plugin: Plugin): Promise<Scope> {\n+  const scope = new Scope()\n+  await plugin.apply(context, scope)\n+  return scope\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Cordis Plugin、Scope 与 Effect 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "Context 以服务名形成能力 seam"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "Plugin 在 Scope 内安装能力"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "Effect 注册 cleanup"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "课程 Scope 顺序 await disposer；官方 Cordis 逆序启动清理并可并发等待异步 disposer"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Cordis primer",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/cordis-primer.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Lifecycle 与 Effect 教程",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/02-lifecycle-and-effects.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/cordis-tutorial/02-lifecycle-and-effects.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Cordis Plugin、Scope 与 Effect",
+        "judgment": "可逆生命周期增加注册纪律，却让组合、卸载、测试隔离和故障清理可证明。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Cordis Plugin、Scope 与 Effect 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s04-cordis-lifecycle/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 docs/cordis-primer.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s04-cordis-lifecycle",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。",
+        "correction": "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s04-q01",
+        "question": "Scope 与 Effect 分别解决什么问题？",
+        "shortAnswer": "Scope 界定所有权和寿命，Effect 把一次副作用与其清理动作绑定，使卸载可逆。",
+        "longAnswer": "Scope 界定所有权和寿命，Effect 把一次副作用与其清理动作绑定，使卸载可逆。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "为什么 cleanup 通常要逆序执行？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Cordis primer",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/cordis-primer.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Lifecycle 与 Effect 教程",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/02-lifecycle-and-effects.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/cordis-tutorial/02-lifecycle-and-effects.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s04-c01",
+      "statement": "插件把能力装入 Context；Scope 拥有其生命周期，Effect 同时登记副作用与逆操作。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Cordis primer",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/cordis-primer.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Lifecycle 与 Effect 教程",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/02-lifecycle-and-effects.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/cordis-tutorial/02-lifecycle-and-effects.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

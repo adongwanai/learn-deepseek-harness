@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+tmp/
+.DS_Store
+.env
+.env.*
+!.env.example
+.dsh/
+.codex-tmp/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+figures/ai_generated/

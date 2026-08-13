@@ -1,0 +1,9 @@
+{
+  "name": "@learn-dsh/workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "dsh-workbench": "src/cli.mjs"
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s10",
+    "slug": "permission-sandbox",
+    "title": "Permission 与 Sandbox",
+    "artifact": "runnable",
+    "summary": "Permission 决定是否允许，path guard 约束路径，Sandbox backend 才限制进程、网络与主机能力；三层不可混称。",
+    "learningOutcomes": [
+      "解释Permission 与 Sandbox解决的工程问题",
+      "运行 lessons/s10-permission-sandbox 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Permission 决定是否允许，path guard 约束路径，Sandbox backend 才限制进程、网络与主机能力；三层不可混称。"
+  },
+  "problem": {
+    "question": "只有审批没有隔离时，被批准命令仍可越界；承诺沙箱却静默降级会制造虚假安全。"
+  },
+  "mechanism": {
+    "steps": [
+      "工具声明 read/write/execute/network 风险",
+      "Policy 对风险做 allow/deny",
+      "词法 guard 与 realpath canonicalization 拒绝路径逃逸",
+      "课程只检查 backend availability；真正 confinement 由外部 sandbox backend 提供"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Permission 与 Sandbox",
+    "filename": "lessons/s10-permission-sandbox/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s09-tool-pipeline/code.js'\n\nimport { realpath } from 'node:fs/promises'\nimport { resolve, sep } from 'node:path'\nimport type { Risk, ToolDefinition } from '../s09-tool-pipeline/code.js'\n\nexport class PolicyDeniedError extends Error {}\n\nexport class RiskPolicy {\n  constructor(private readonly allowed: ReadonlySet<Risk>) {}\n  authorize(tool: ToolDefinition): void {\n    const risk = tool.risk ?? 'read'\n    if (!this.allowed.has(risk)) throw new PolicyDeniedError(`policy denied ${risk} tool: ${tool.name}`)\n  }\n}\n\nexport function resolveInside(root: string, candidate: string): string {\n  const absoluteRoot = resolve(root)\n  const absoluteCandidate = resolve(absoluteRoot, candidate)\n  if (absoluteCandidate !== absoluteRoot && !absoluteCandidate.startsWith(`${absoluteRoot}${sep}`)) {\n    throw new PolicyDeniedError(`path escapes execution root: ${candidate}`)\n  }\n  return absoluteCandidate\n}\n\nexport async function resolveExistingInside(root: string, candidate: string): Promise<string> {\n  const lexical = resolveInside(root, candidate)\n  const [realRoot, realCandidate] = await Promise.all([realpath(root), realpath(lexical)])\n  if (realCandidate !== realRoot && !realCandidate.startsWith(`${realRoot}${sep}`)) {\n    throw new PolicyDeniedError(`path escapes execution root through symlink: ${candidate}`)\n  }\n  return realCandidate\n}\n\nexport function requireSandboxBackend(available: boolean, signal: AbortSignal): void {\n  signal.throwIfAborted()\n  if (!available) throw new PolicyDeniedError('sandbox backend unavailable; refusing execution')\n}\n\nexport function authorizeRead(root: string, requestedPath: string): string {\n  const policy = new RiskPolicy(new Set(['read']))\n  policy.authorize({\n    name: 'read-file', description: 'Read a file', risk: 'read', async execute() { return '' },\n  })\n  return resolveInside(root, requestedPath)\n}\n",
+    "testFilename": "lessons/s10-permission-sandbox/code.test.ts",
+    "testCode": "import { mkdtemp, mkdir, realpath, symlink } from 'node:fs/promises'\nimport { tmpdir } from 'node:os'\nimport { join } from 'node:path'\nimport { expect, it } from 'vitest'\nimport { authorizeRead, requireSandboxBackend, resolveExistingInside } from './code.js'\n\nit('requires both authorization and an enforceable execution boundary', () => {\n  expect(authorizeRead('/repo', 'src/index.ts')).toBe('/repo/src/index.ts')\n  expect(() => authorizeRead('/repo', '../secret')).toThrow('path escapes')\n  expect(() => requireSandboxBackend(false, new AbortController().signal)).toThrow('refusing execution')\n})\n\nit('rejects an existing symlink that resolves outside the execution root', async () => {\n  const root = await mkdtemp(join(tmpdir(), 'lesson-s10-root-'))\n  const outside = await mkdtemp(join(tmpdir(), 'lesson-s10-outside-'))\n  await mkdir(join(root, 'src'))\n  await symlink(outside, join(root, 'src', 'escape'))\n  await expect(resolveExistingInside(root, 'src/escape')).rejects.toThrow('through symlink')\n  await expect(resolveExistingInside(root, 'src')).resolves.toBe(await realpath(join(root, 'src')))\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s10-permission-sandbox/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s09-tool-pipeline/code.ts",
+    "to": "lessons/s10-permission-sandbox/code.ts",
+    "patch": "diff --git a/lessons/s09-tool-pipeline/code.ts b/lessons/s10-permission-sandbox/code.ts\nindex 09e7428..d354de6 100644\n--- a/lessons/s09-tool-pipeline/code.ts\n+++ b/lessons/s10-permission-sandbox/code.ts\n@@ -1,72 +1,46 @@\n-export * from '../s08-context-compaction/code.js'\n+export * from '../s09-tool-pipeline/code.js'\n \n-export type Risk = 'read' | 'write' | 'execute' | 'network'\n-export interface ToolDefinition {\n-  name: string\n-  description: string\n-  mode?: 'parallel' | 'exclusive'\n-  risk?: Risk\n-  execute(input: unknown, signal: AbortSignal): Promise<string>\n-}\n+import { realpath } from 'node:fs/promises'\n+import { resolve, sep } from 'node:path'\n+import type { Risk, ToolDefinition } from '../s09-tool-pipeline/code.js'\n \n-export class ToolRegistry {\n-  private readonly tools = new Map<string, ToolDefinition>()\n+export class PolicyDeniedError extends Error {}\n \n-  register(tool: ToolDefinition): void {\n-    if (this.tools.has(tool.name)) throw new Error(`duplicate tool: ${tool.name}`)\n-    this.tools.set(tool.name, tool)\n+export class RiskPolicy {\n+  constructor(private readonly allowed: ReadonlySet<Risk>) {}\n+  authorize(tool: ToolDefinition): void {\n+    const risk = tool.risk ?? 'read'\n+    if (!this.allowed.has(risk)) throw new PolicyDeniedError(`policy denied ${risk} tool: ${tool.name}`)\n   }\n+}\n \n-  get(name: string): ToolDefinition | undefined { return this.tools.get(name) }\n-\n-  async execute(call: { id: string; name: string; arguments: string }, signal: AbortSignal) {\n-    const tool = this.tools.get(call.name)\n-    if (!tool) return { id: call.id, isError: true, content: `unknown tool: ${call.name}` }\n-    let input: unknown\n-    try { input = JSON.parse(call.arguments) } catch { return { id: call.id, isError: true, content: 'invalid JSON arguments' } }\n-    signal.throwIfAborted()\n-    try { return { id: call.id, isError: false, content: await tool.execute(input, signal) } }\n-    catch (error) {\n-      if (signal.aborted) throw signal.reason\n-      return { id: call.id, isError: true, content: error instanceof Error ? error.message : String(error) }\n-    }\n+export function resolveInside(root: string, candidate: string): string {\n+  const absoluteRoot = resolve(root)\n+  const absoluteCandidate = resolve(absoluteRoot, candidate)\n+  if (absoluteCandidate !== absoluteRoot && !absoluteCandidate.startsWith(`${absoluteRoot}${sep}`)) {\n+    throw new PolicyDeniedError(`path escapes execution root: ${candidate}`)\n   }\n+  return absoluteCandidate\n }\n \n-export async function executeBatch(\n-  registry: ToolRegistry,\n-  calls: Array<{ id: string; name: string; arguments: string }>,\n-  signal = new AbortController().signal,\n-) {\n-  const results = []\n-  for (let index = 0; index < calls.length;) {\n-    if (registry.get(calls[index].name)?.mode !== 'parallel') {\n-      results.push(await registry.execute(calls[index], signal))\n-      index += 1\n-      continue\n-    }\n-    const segment = []\n-    while (index < calls.length && registry.get(calls[index].name)?.mode === 'parallel') {\n-      segment.push(calls[index])\n-      index += 1\n-    }\n-    results.push(...await Promise.all(segment.map((call) => registry.execute(call, signal))))\n+export async function resolveExistingInside(root: string, candidate: string): Promise<string> {\n+  const lexical = resolveInside(root, candidate)\n+  const [realRoot, realCandidate] = await Promise.all([realpath(root), realpath(lexical)])\n+  if (realCandidate !== realRoot && !realCandidate.startsWith(`${realRoot}${sep}`)) {\n+    throw new PolicyDeniedError(`path escapes execution root through symlink: ${candidate}`)\n   }\n-  return results\n+  return realCandidate\n }\n \n-export async function runParallelReads(): Promise<string[]> {\n-  const completed: string[] = []\n-  const tools = new ToolRegistry()\n-  for (const name of ['read-a', 'read-b']) {\n-    tools.register({\n-      name, description: name, mode: 'parallel', risk: 'read',\n-      async execute() { completed.push(name); return name },\n-    })\n-  }\n-  await executeBatch(tools, [\n-    { id: 'a', name: 'read-a', arguments: '{}' },\n-    { id: 'b', name: 'read-b', arguments: '{}' },\n-  ])\n-  return completed\n+export function requireSandboxBackend(available: boolean, signal: AbortSignal): void {\n+  signal.throwIfAborted()\n+  if (!available) throw new PolicyDeniedError('sandbox backend unavailable; refusing execution')\n+}\n+\n+export function authorizeRead(root: string, requestedPath: string): string {\n+  const policy = new RiskPolicy(new Set(['read']))\n+  policy.authorize({\n+    name: 'read-file', description: 'Read a file', risk: 'read', async execute() { return '' },\n+  })\n+  return resolveInside(root, requestedPath)\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Permission 与 Sandbox 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "工具声明 read/write/execute/network 风险"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "Policy 对风险做 allow/deny"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "词法 guard 与 realpath canonicalization 拒绝路径逃逸"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "课程只检查 backend availability；真正 confinement 由外部 sandbox backend 提供"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方用户审批",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/interaction/user-approval/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/interaction/user-approval/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Sandbox 服务与 fail-closed 边界",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/sandbox/sandbox/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Sandbox policy",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox-policy/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/sandbox/sandbox-policy/README.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Permission 与 Sandbox",
+        "judgment": "Fail-closed 牺牲可用性以守住安全承诺；跨平台沙箱能力仍需明确列出覆盖范围。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Permission 与 Sandbox 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s10-permission-sandbox/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/interaction/user-approval/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s10-permission-sandbox",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "路径检查、用户审批和 OS sandbox 都不是彼此的替代品。",
+        "correction": "路径检查、用户审批和 OS sandbox 都不是彼此的替代品。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s10-q01",
+        "question": "Permission 与 Sandbox 的区别是什么？",
+        "shortAnswer": "Permission 是产品策略决策，Sandbox 是执行时能力限制；前者允许也不意味着后者可以省略。",
+        "longAnswer": "Permission 是产品策略决策，Sandbox 是执行时能力限制；前者允许也不意味着后者可以省略。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "路径检查、用户审批和 OS sandbox 都不是彼此的替代品。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "为什么 sandbox unavailable 应该拒绝而不是回退？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方用户审批",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/interaction/user-approval/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/interaction/user-approval/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Sandbox 服务与 fail-closed 边界",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/sandbox/sandbox/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Sandbox policy",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox-policy/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/sandbox/sandbox-policy/README.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s10-c01",
+      "statement": "Permission 决定是否允许，path guard 约束路径，Sandbox backend 才限制进程、网络与主机能力；三层不可混称。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方用户审批",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/interaction/user-approval/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/interaction/user-approval/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Sandbox 服务与 fail-closed 边界",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/sandbox/sandbox/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Sandbox policy",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox-policy/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/sandbox/sandbox-policy/README.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

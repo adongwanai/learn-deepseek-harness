@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s06",
+    "slug": "session-reconstruction",
+    "title": "Session Log 与 Request Reconstruction",
+    "artifact": "runnable",
+    "summary": "Append-only log 是事实源；模型请求、UI 和统计都是对同一事件序列的投影。",
+    "learningOutcomes": [
+      "解释Session Log 与 Request Reconstruction解决的工程问题",
+      "运行 lessons/s06-session-reconstruction 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Append-only log 是事实源；模型请求、UI 和统计都是对同一事件序列的投影。"
+  },
+  "problem": {
+    "question": "同时维护 messages、UI state 和 persistence 三份可变状态，崩溃后很难确定哪份是真实历史。"
+  },
+  "mechanism": {
+    "steps": [
+      "每个事件获得单调 seq",
+      "message 事件保留结构化内容块",
+      "request reconstruction 只投影模型可见事实",
+      "UI-only 事件不进入模型上下文"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Session Log 与 Request Reconstruction",
+    "filename": "lessons/s06-session-reconstruction/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s05-turn-step-waterfall/code.js'\n\nexport interface Event<T = unknown> { seq: number; type: string; data: T }\n\nexport class Log {\n  readonly events: Event[] = []\n\n  append<T>(type: string, data: T): Event<T> {\n    const event = Object.freeze({ seq: this.events.length + 1, type, data })\n    this.events.push(event)\n    return event\n  }\n\n  messages(): unknown[] {\n    return this.events.filter((event) => event.type === 'message').map((event) => event.data)\n  }\n\n  request(): Array<{ role: string; content: string }> {\n    return this.events.flatMap((event) => {\n      if (event.type !== 'message' || !event.data || typeof event.data !== 'object') return []\n      const message = event.data as { role?: unknown; content?: unknown; visibleToModel?: unknown }\n      if (message.visibleToModel === false || typeof message.role !== 'string' || typeof message.content !== 'string') return []\n      return [{ role: message.role, content: message.content }]\n    })\n  }\n\n  fork(atSeq = this.events.length): Log {\n    if (!Number.isInteger(atSeq) || atSeq < 0 || atSeq > this.events.length) throw new Error('invalid fork sequence')\n    const prefix = this.events.slice(0, atSeq)\n    let openTurn = 0\n    let openStep = 0\n    for (const event of prefix) {\n      if (event.type === 'turn/start') openTurn += 1\n      if (event.type === 'turn/end') openTurn -= 1\n      if (event.type === 'step/start') openStep += 1\n      if (event.type === 'step/end') openStep -= 1\n      if (openTurn < 0 || openStep < 0 || openStep > openTurn) throw new Error('invalid turn/step enclosure')\n    }\n    if (openTurn !== 0 || openStep !== 0) throw new Error(`fork sequence ${atSeq} is not a stable turn boundary`)\n    const fork = new Log()\n    for (const event of prefix) fork.append(event.type, structuredClone(event.data))\n    return fork\n  }\n}\n",
+    "testFilename": "lessons/s06-session-reconstruction/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { Log } from './code.js'\n\nit('assigns stable sequence numbers and reconstructs visible messages', () => {\n  const log = new Log()\n  log.append('turn/start', { turn: 1 })\n  log.append('message', { role: 'user', content: 'hello' })\n  log.append('message', { role: 'assistant', content: 'hi' })\n  log.append('message', { role: 'system', content: 'UI only', visibleToModel: false })\n  expect(log.events.map((event) => event.seq)).toEqual([1, 2, 3, 4])\n  expect(log.messages()).toHaveLength(3)\n  expect(log.request()).toEqual([{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'hi' }])\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s06-session-reconstruction/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s05-turn-step-waterfall/code.ts",
+    "to": "lessons/s06-session-reconstruction/code.ts",
+    "patch": "diff --git a/lessons/s05-turn-step-waterfall/code.ts b/lessons/s06-session-reconstruction/code.ts\nindex 27d2e03..36fa6ad 100644\n--- a/lessons/s05-turn-step-waterfall/code.ts\n+++ b/lessons/s06-session-reconstruction/code.ts\n@@ -1,32 +1,44 @@\n-export * from '../s04-cordis-lifecycle/code.js'\n+export * from '../s05-turn-step-waterfall/code.js'\n \n-export type TurnEvent =\n-  | { type: 'turn/start'; turn: number }\n-  | { type: 'step/start'; turn: number; step: number }\n-  | { type: 'step/end'; turn: number; step: number }\n-  | { type: 'turn/end'; turn: number; reason: string }\n+export interface Event<T = unknown> { seq: number; type: string; data: T }\n \n-export function traceTurn(toolContinuations: number): TurnEvent[] {\n-  const events: TurnEvent[] = [{ type: 'turn/start', turn: 1 }]\n-  for (let step = 1; step <= toolContinuations + 1; step += 1) {\n-    events.push({ type: 'step/start', turn: 1, step }, { type: 'step/end', turn: 1, step })\n+export class Log {\n+  readonly events: Event[] = []\n+\n+  append<T>(type: string, data: T): Event<T> {\n+    const event = Object.freeze({ seq: this.events.length + 1, type, data })\n+    this.events.push(event)\n+    return event\n   }\n-  events.push({ type: 'turn/end', turn: 1, reason: 'completed' })\n-  return events\n-}\n \n-export type Handler<T> = (value: T, next: (value?: T) => Promise<T>) => Promise<T>\n+  messages(): unknown[] {\n+    return this.events.filter((event) => event.type === 'message').map((event) => event.data)\n+  }\n \n-export async function waterfall<T>(initial: T, handlers: Handler<T>[]): Promise<T> {\n-  const dispatch = async (index: number, value: T): Promise<T> => {\n-    const handler = handlers[index]\n-    if (!handler) return value\n-    let called = false\n-    return handler(value, (replacement = value) => {\n-      if (called) throw new Error('waterfall next called more than once')\n-      called = true\n-      return dispatch(index + 1, replacement)\n+  request(): Array<{ role: string; content: string }> {\n+    return this.events.flatMap((event) => {\n+      if (event.type !== 'message' || !event.data || typeof event.data !== 'object') return []\n+      const message = event.data as { role?: unknown; content?: unknown; visibleToModel?: unknown }\n+      if (message.visibleToModel === false || typeof message.role !== 'string' || typeof message.content !== 'string') return []\n+      return [{ role: message.role, content: message.content }]\n     })\n   }\n-  return dispatch(0, initial)\n+\n+  fork(atSeq = this.events.length): Log {\n+    if (!Number.isInteger(atSeq) || atSeq < 0 || atSeq > this.events.length) throw new Error('invalid fork sequence')\n+    const prefix = this.events.slice(0, atSeq)\n+    let openTurn = 0\n+    let openStep = 0\n+    for (const event of prefix) {\n+      if (event.type === 'turn/start') openTurn += 1\n+      if (event.type === 'turn/end') openTurn -= 1\n+      if (event.type === 'step/start') openStep += 1\n+      if (event.type === 'step/end') openStep -= 1\n+      if (openTurn < 0 || openStep < 0 || openStep > openTurn) throw new Error('invalid turn/step enclosure')\n+    }\n+    if (openTurn !== 0 || openStep !== 0) throw new Error(`fork sequence ${atSeq} is not a stable turn boundary`)\n+    const fork = new Log()\n+    for (const event of prefix) fork.append(event.type, structuredClone(event.data))\n+    return fork\n+  }\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Session Log 与 Request Reconstruction 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "每个事件获得单调 seq"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "message 事件保留结构化内容块"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "request reconstruction 只投影模型可见事实"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "UI-only 事件不进入模型上下文"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Append-only Session Log",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/core/session/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Persistence subsystem",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/persistence.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/subsystems/persistence.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Session subsystem",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/subsystems/session.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Session Log 与 Request Reconstruction",
+        "judgment": "事件溯源换来回放与审计，但要求 schema 版本、投影性能和敏感数据保留策略。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Session Log 与 Request Reconstruction 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s06-session-reconstruction/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/core/session/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s06-session-reconstruction",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "可回放 session 不等于文件系统也能回滚",
+        "correction": "可回放 session 不等于文件系统也能回滚；外部副作用需要独立补偿。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s06-q01",
+        "question": "为什么 Session Log 应是事实源而 messages 数组只是投影？",
+        "shortAnswer": "日志能保留 turn、tool、错误和控制事件；messages 只覆盖模型上下文，无法完整恢复运行语义。",
+        "longAnswer": "日志能保留 turn、tool、错误和控制事件；messages 只覆盖模型上下文，无法完整恢复运行语义。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "可回放 session 不等于文件系统也能回滚；外部副作用需要独立补偿。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "什么时候需要 snapshot，而不是每次从头重放？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Append-only Session Log",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/core/session/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Persistence subsystem",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/persistence.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/subsystems/persistence.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Session subsystem",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/subsystems/session.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s06-c01",
+      "statement": "Append-only log 是事实源；模型请求、UI 和统计都是对同一事件序列的投影。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Append-only Session Log",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/session/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Persistence subsystem",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/persistence.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/subsystems/persistence.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Session subsystem",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/subsystems/session.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+{
+  "meta": {
+    "id": "s05",
+    "slug": "turn-step-waterfall",
+    "title": "Turn、Step 与 Event Waterfall",
+    "artifact": "runnable",
+    "summary": "Turn 是一次用户意图的边界，Step 是一次模型决策；Waterfall 让插件按顺序观察、改写或截断事件。",
+    "learningOutcomes": [
+      "解释Turn、Step 与 Event Waterfall解决的工程问题",
+      "运行 lessons/s05-turn-step-waterfall 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Turn 是一次用户意图的边界，Step 是一次模型决策；Waterfall 让插件按顺序观察、改写或截断事件。"
+  },
+  "problem": {
+    "question": "没有层级边界的消息循环无法准确插入 steering、统计用量或解释停止位置。"
+  },
+  "mechanism": {
+    "steps": [
+      "turn/start 包围多个 step",
+      "每个 step 最多产生一次模型决策",
+      "Waterfall handler 显式调用 next",
+      "不调用 next 即短路后续处理"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Turn、Step 与 Event Waterfall",
+    "filename": "lessons/s05-turn-step-waterfall/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s04-cordis-lifecycle/code.js'\n\nexport type TurnEvent =\n  | { type: 'turn/start'; turn: number }\n  | { type: 'step/start'; turn: number; step: number }\n  | { type: 'step/end'; turn: number; step: number }\n  | { type: 'turn/end'; turn: number; reason: string }\n\nexport function traceTurn(toolContinuations: number): TurnEvent[] {\n  const events: TurnEvent[] = [{ type: 'turn/start', turn: 1 }]\n  for (let step = 1; step <= toolContinuations + 1; step += 1) {\n    events.push({ type: 'step/start', turn: 1, step }, { type: 'step/end', turn: 1, step })\n  }\n  events.push({ type: 'turn/end', turn: 1, reason: 'completed' })\n  return events\n}\n\nexport type Handler<T> = (value: T, next: (value?: T) => Promise<T>) => Promise<T>\n\nexport async function waterfall<T>(initial: T, handlers: Handler<T>[]): Promise<T> {\n  const dispatch = async (index: number, value: T): Promise<T> => {\n    const handler = handlers[index]\n    if (!handler) return value\n    let called = false\n    return handler(value, (replacement = value) => {\n      if (called) throw new Error('waterfall next called more than once')\n      called = true\n      return dispatch(index + 1, replacement)\n    })\n  }\n  return dispatch(0, initial)\n}\n",
+    "testFilename": "lessons/s05-turn-step-waterfall/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { run, traceTurn, waterfall } from './code.js'\n\nit('composes request rewriting in registration order', async () => {\n  const result = await waterfall('request', [\n    async (value, next) => next(`${value}:auth`),\n    async (value, next) => next(`${value}:context`),\n  ])\n  expect(result).toBe('request:auth:context')\n})\n\nit('keeps multiple steps inside one turn and retains the earlier agent loop', async () => {\n  expect(traceTurn(2).filter((event) => event.type === 'step/start')).toHaveLength(3)\n  await expect(run('still cumulative')).resolves.toHaveLength(4)\n})\n\nit('rejects double next calls', async () => {\n  await expect(waterfall('request', [async (_value, next) => { await next(); return next() }]))\n    .rejects.toThrow('more than once')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s05-turn-step-waterfall/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s04-cordis-lifecycle/code.ts",
+    "to": "lessons/s05-turn-step-waterfall/code.ts",
+    "patch": "diff --git a/lessons/s04-cordis-lifecycle/code.ts b/lessons/s05-turn-step-waterfall/code.ts\nindex 180d883..27d2e03 100644\n--- a/lessons/s04-cordis-lifecycle/code.ts\n+++ b/lessons/s05-turn-step-waterfall/code.ts\n@@ -1,41 +1,32 @@\n-export * from '../s03-tools-adapter/code.js'\n-\n-export class Context {\n-  private readonly services = new Map<string, unknown>()\n-\n-  provide<T>(name: string, service: T): () => void {\n-    if (this.services.has(name)) throw new Error(`service already provided: ${name}`)\n-    this.services.set(name, service)\n-    return () => this.services.delete(name)\n-  }\n-\n-  get<T>(name: string): T {\n-    if (!this.services.has(name)) throw new Error(`service unavailable: ${name}`)\n-    return this.services.get(name) as T\n+export * from '../s04-cordis-lifecycle/code.js'\n+\n+export type TurnEvent =\n+  | { type: 'turn/start'; turn: number }\n+  | { type: 'step/start'; turn: number; step: number }\n+  | { type: 'step/end'; turn: number; step: number }\n+  | { type: 'turn/end'; turn: number; reason: string }\n+\n+export function traceTurn(toolContinuations: number): TurnEvent[] {\n+  const events: TurnEvent[] = [{ type: 'turn/start', turn: 1 }]\n+  for (let step = 1; step <= toolContinuations + 1; step += 1) {\n+    events.push({ type: 'step/start', turn: 1, step }, { type: 'step/end', turn: 1, step })\n   }\n+  events.push({ type: 'turn/end', turn: 1, reason: 'completed' })\n+  return events\n }\n \n-export class Scope {\n-  private effects: Array<() => void | Promise<void>> = []\n-  private disposed = false\n-\n-  add(revert: () => void | Promise<void>): void {\n-    if (this.disposed) throw new Error('scope already disposed')\n-    this.effects.push(revert)\n+export type Handler<T> = (value: T, next: (value?: T) => Promise<T>) => Promise<T>\n+\n+export async function waterfall<T>(initial: T, handlers: Handler<T>[]): Promise<T> {\n+  const dispatch = async (index: number, value: T): Promise<T> => {\n+    const handler = handlers[index]\n+    if (!handler) return value\n+    let called = false\n+    return handler(value, (replacement = value) => {\n+      if (called) throw new Error('waterfall next called more than once')\n+      called = true\n+      return dispatch(index + 1, replacement)\n+    })\n   }\n-\n-  async dispose(): Promise<void> {\n-    if (this.disposed) return\n-    this.disposed = true\n-    for (const revert of this.effects.reverse()) await revert()\n-    this.effects = []\n-  }\n-}\n-\n-export interface Plugin { apply(context: Context, scope: Scope): void | Promise<void> }\n-\n-export async function use(context: Context, plugin: Plugin): Promise<Scope> {\n-  const scope = new Scope()\n-  await plugin.apply(context, scope)\n-  return scope\n+  return dispatch(0, initial)\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Turn、Step 与 Event Waterfall 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "turn/start 包围多个 step"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "每个 step 最多产生一次模型决策"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "Waterfall handler 显式调用 next"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "不调用 next 即短路后续处理"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Turn flow",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/architecture.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Waterfall 事件说明",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/cordis-primer.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Turn、Step 与 Event Waterfall",
+        "judgment": "Waterfall 比广播事件更强，也更依赖顺序、单次 next 和错误传播约束。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Turn、Step 与 Event Waterfall 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s05-turn-step-waterfall/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 docs/architecture.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s05-turn-step-waterfall",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Turn 不是一条 message",
+        "correction": "Turn 不是一条 message；一次 turn 可以包含多次 assistant/tool 往返。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s05-q01",
+        "question": "Event Waterfall 与普通 EventEmitter 的关键差别是什么？",
+        "shortAnswer": "Waterfall 形成有序责任链，处理器可以包裹 next、改写值或短路；广播通常没有这种控制流。",
+        "longAnswer": "Waterfall 形成有序责任链，处理器可以包裹 next、改写值或短路；广播通常没有这种控制流。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Turn 不是一条 message；一次 turn 可以包含多次 assistant/tool 往返。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "如何避免 handler 调用 next 两次？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Turn flow",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/architecture.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Waterfall 事件说明",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/cordis-primer.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s05-c01",
+      "statement": "Turn 是一次用户意图的边界，Step 是一次模型决策；Waterfall 让插件按顺序观察、改写或截断事件。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Turn flow",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/architecture.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Waterfall 事件说明",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-primer.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/cordis-primer.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

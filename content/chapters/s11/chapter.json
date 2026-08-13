@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "id": "s11",
+    "slug": "subagent-goal-workflow",
+    "title": "Subagent、Goal 与 Workflow",
+    "artifact": "runnable",
+    "summary": "Goal 描述长期终止条件，Workflow 编排步骤，Subagent 是有所有权、取消和结算语义的子运行。",
+    "learningOutcomes": [
+      "解释Subagent、Goal 与 Workflow解决的工程问题",
+      "运行 lessons/s11-subagent-goal-workflow 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Goal 描述长期终止条件，Workflow 编排步骤，Subagent 是有所有权、取消和结算语义的子运行。"
+  },
+  "problem": {
+    "question": "把所有复杂任务塞进一个 prompt，会丢失依赖、并行边界、失败归属和完成判断。"
+  },
+  "mechanism": {
+    "steps": [
+      "ControlState 区分 plan/todo/goal/job",
+      "Job 只允许合法状态转换",
+      "Subagent id 唯一且每个任务恰好结算一次",
+      "Workflow 按显式步骤传递值"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Subagent、Goal 与 Workflow",
+    "filename": "lessons/s11-subagent-goal-workflow/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s10-permission-sandbox/code.js'\n\nexport type JobState = 'queued' | 'running' | 'succeeded' | 'failed'\n\nexport class ControlState {\n  goals = new Map<string, 'active' | 'complete' | 'blocked'>()\n  jobs = new Map<string, JobState>()\n\n  setGoal(id: string, status: 'active' | 'complete' | 'blocked'): void { this.goals.set(id, status) }\n\n  transitionJob(id: string, next: JobState): void {\n    const current = this.jobs.get(id) ?? 'none'\n    const allowed: Record<JobState | 'none', JobState[]> = {\n      none: ['queued'], queued: ['running', 'failed'], running: ['succeeded', 'failed'], succeeded: [], failed: [],\n    }\n    if (!allowed[current].includes(next)) throw new Error(`invalid job transition: ${current} -> ${next}`)\n    this.jobs.set(id, next)\n  }\n}\n\nexport interface SubagentTask<T> { id: string; run(signal: AbortSignal): Promise<T> }\n\nexport async function settleSubagents<T>(tasks: SubagentTask<T>[], signal = new AbortController().signal) {\n  if (new Set(tasks.map((task) => task.id)).size !== tasks.length) throw new Error('duplicate subagent id')\n  return Promise.all(tasks.map(async (task) => {\n    try {\n      signal.throwIfAborted()\n      return { id: task.id, status: 'fulfilled' as const, value: await task.run(signal) }\n    } catch (error) {\n      return { id: task.id, status: 'rejected' as const, error: error instanceof Error ? error.message : String(error) }\n    }\n  }))\n}\n\nexport async function runWorkflow<T>(initial: T, steps: Array<{ id: string; run(value: T): T | Promise<T> }>) {\n  let value = initial\n  const completed: string[] = []\n  for (const step of steps) {\n    if (completed.includes(step.id)) throw new Error(`duplicate workflow step: ${step.id}`)\n    value = await step.run(value)\n    completed.push(step.id)\n  }\n  return { value, completed }\n}\n\nexport async function executeGoal() {\n  const control = new ControlState()\n  control.setGoal('ship-course', 'active')\n  control.transitionJob('research', 'queued')\n  control.transitionJob('research', 'running')\n  const children = await settleSubagents([\n    { id: 'source', async run() { return 'evidence verified' } },\n    { id: 'tests', async run() { return 'tests passed' } },\n  ])\n  const workflow = await runWorkflow(children, [\n    { id: 'require-settlement', run: (value) => {\n      if (value.some((result) => result.status !== 'fulfilled')) throw new Error('child failed')\n      return value\n    } },\n  ])\n  control.transitionJob('research', 'succeeded')\n  control.setGoal('ship-course', 'complete')\n  return { control, children, workflow }\n}\n",
+    "testFilename": "lessons/s11-subagent-goal-workflow/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { executeGoal } from './code.js'\n\nit('settles owned children before completing the workflow goal', async () => {\n  const result = await executeGoal()\n  expect(result.children).toHaveLength(2)\n  expect(result.workflow.completed).toEqual(['require-settlement'])\n  expect(result.control.goals.get('ship-course')).toBe('complete')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s11-subagent-goal-workflow/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s10-permission-sandbox/code.ts",
+    "to": "lessons/s11-subagent-goal-workflow/code.ts",
+    "patch": "diff --git a/lessons/s10-permission-sandbox/code.ts b/lessons/s11-subagent-goal-workflow/code.ts\nindex d354de6..83ae18e 100644\n--- a/lessons/s10-permission-sandbox/code.ts\n+++ b/lessons/s11-subagent-goal-workflow/code.ts\n@@ -1,46 +1,64 @@\n-export * from '../s09-tool-pipeline/code.js'\n+export * from '../s10-permission-sandbox/code.js'\n \n-import { realpath } from 'node:fs/promises'\n-import { resolve, sep } from 'node:path'\n-import type { Risk, ToolDefinition } from '../s09-tool-pipeline/code.js'\n+export type JobState = 'queued' | 'running' | 'succeeded' | 'failed'\n \n-export class PolicyDeniedError extends Error {}\n+export class ControlState {\n+  goals = new Map<string, 'active' | 'complete' | 'blocked'>()\n+  jobs = new Map<string, JobState>()\n \n-export class RiskPolicy {\n-  constructor(private readonly allowed: ReadonlySet<Risk>) {}\n-  authorize(tool: ToolDefinition): void {\n-    const risk = tool.risk ?? 'read'\n-    if (!this.allowed.has(risk)) throw new PolicyDeniedError(`policy denied ${risk} tool: ${tool.name}`)\n-  }\n-}\n+  setGoal(id: string, status: 'active' | 'complete' | 'blocked'): void { this.goals.set(id, status) }\n \n-export function resolveInside(root: string, candidate: string): string {\n-  const absoluteRoot = resolve(root)\n-  const absoluteCandidate = resolve(absoluteRoot, candidate)\n-  if (absoluteCandidate !== absoluteRoot && !absoluteCandidate.startsWith(`${absoluteRoot}${sep}`)) {\n-    throw new PolicyDeniedError(`path escapes execution root: ${candidate}`)\n+  transitionJob(id: string, next: JobState): void {\n+    const current = this.jobs.get(id) ?? 'none'\n+    const allowed: Record<JobState | 'none', JobState[]> = {\n+      none: ['queued'], queued: ['running', 'failed'], running: ['succeeded', 'failed'], succeeded: [], failed: [],\n+    }\n+    if (!allowed[current].includes(next)) throw new Error(`invalid job transition: ${current} -> ${next}`)\n+    this.jobs.set(id, next)\n   }\n-  return absoluteCandidate\n }\n \n-export async function resolveExistingInside(root: string, candidate: string): Promise<string> {\n-  const lexical = resolveInside(root, candidate)\n-  const [realRoot, realCandidate] = await Promise.all([realpath(root), realpath(lexical)])\n-  if (realCandidate !== realRoot && !realCandidate.startsWith(`${realRoot}${sep}`)) {\n-    throw new PolicyDeniedError(`path escapes execution root through symlink: ${candidate}`)\n-  }\n-  return realCandidate\n+export interface SubagentTask<T> { id: string; run(signal: AbortSignal): Promise<T> }\n+\n+export async function settleSubagents<T>(tasks: SubagentTask<T>[], signal = new AbortController().signal) {\n+  if (new Set(tasks.map((task) => task.id)).size !== tasks.length) throw new Error('duplicate subagent id')\n+  return Promise.all(tasks.map(async (task) => {\n+    try {\n+      signal.throwIfAborted()\n+      return { id: task.id, status: 'fulfilled' as const, value: await task.run(signal) }\n+    } catch (error) {\n+      return { id: task.id, status: 'rejected' as const, error: error instanceof Error ? error.message : String(error) }\n+    }\n+  }))\n }\n \n-export function requireSandboxBackend(available: boolean, signal: AbortSignal): void {\n-  signal.throwIfAborted()\n-  if (!available) throw new PolicyDeniedError('sandbox backend unavailable; refusing execution')\n+export async function runWorkflow<T>(initial: T, steps: Array<{ id: string; run(value: T): T | Promise<T> }>) {\n+  let value = initial\n+  const completed: string[] = []\n+  for (const step of steps) {\n+    if (completed.includes(step.id)) throw new Error(`duplicate workflow step: ${step.id}`)\n+    value = await step.run(value)\n+    completed.push(step.id)\n+  }\n+  return { value, completed }\n }\n \n-export function authorizeRead(root: string, requestedPath: string): string {\n-  const policy = new RiskPolicy(new Set(['read']))\n-  policy.authorize({\n-    name: 'read-file', description: 'Read a file', risk: 'read', async execute() { return '' },\n-  })\n-  return resolveInside(root, requestedPath)\n+export async function executeGoal() {\n+  const control = new ControlState()\n+  control.setGoal('ship-course', 'active')\n+  control.transitionJob('research', 'queued')\n+  control.transitionJob('research', 'running')\n+  const children = await settleSubagents([\n+    { id: 'source', async run() { return 'evidence verified' } },\n+    { id: 'tests', async run() { return 'tests passed' } },\n+  ])\n+  const workflow = await runWorkflow(children, [\n+    { id: 'require-settlement', run: (value) => {\n+      if (value.some((result) => result.status !== 'fulfilled')) throw new Error('child failed')\n+      return value\n+    } },\n+  ])\n+  control.transitionJob('research', 'succeeded')\n+  control.setGoal('ship-course', 'complete')\n+  return { control, children, workflow }\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Subagent、Goal 与 Workflow 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "ControlState 区分 plan/todo/goal/job"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "Job 只允许合法状态转换"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "Subagent id 唯一且每个任务恰好结算一次"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "Workflow 按显式步骤传递值"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Goal",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/goal/goal/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/goal/goal/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Jobs",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/jobs/jobs/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/jobs/jobs/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Subagent",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/subagent/subagent/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/subagent/subagent/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Workflow",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/workflow/workflow/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/workflow/workflow/README.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Subagent、Goal 与 Workflow",
+        "judgment": "结构化控制面提升可观测性，但过度拆分会增加协调成本和上下文复制。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Subagent、Goal 与 Workflow 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s11-subagent-goal-workflow/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/goal/goal/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s11-subagent-goal-workflow",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Subagent 不是普通 Promise",
+        "correction": "Subagent 不是普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s11-q01",
+        "question": "Goal、Workflow 和 Subagent 各自解决什么问题？",
+        "shortAnswer": "Goal 定义持续追求的完成条件，Workflow 定义过程，Subagent 提供隔离的子执行与结算。",
+        "longAnswer": "Goal 定义持续追求的完成条件，Workflow 定义过程，Subagent 提供隔离的子执行与结算。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Subagent 不是普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "父任务取消时如何处理已运行的子任务？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Goal",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/goal/goal/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/goal/goal/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Jobs",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/jobs/jobs/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/jobs/jobs/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Subagent",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/subagent/subagent/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/subagent/subagent/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Workflow",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/workflow/workflow/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/workflow/workflow/README.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s11-c01",
+      "statement": "Goal 描述长期终止条件，Workflow 编排步骤，Subagent 是有所有权、取消和结算语义的子运行。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Goal",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/goal/goal/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/goal/goal/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Jobs",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/jobs/jobs/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/jobs/jobs/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Subagent",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/subagent/subagent/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/subagent/subagent/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Workflow",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/workflow/workflow/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/workflow/workflow/README.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}

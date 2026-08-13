@@ -1,0 +1,172 @@
+{
+  "meta": {
+    "title": "DeepSeek Harness vs Claude Code vs Pi 对比面试题",
+    "mode": "focus",
+    "durationMinutes": 30,
+    "generatedQuestionNotice": "这些是课程生成的系统设计练习题，不是任何公司的已验证真题。",
+    "verifiedAt": "2026-08-13",
+    "evidenceTiers": {
+      "A": "锁定官方源码/仓库文档",
+      "B": "当前官方产品文档",
+      "C": "官方论文或预印本主张",
+      "D": "公开作者/社区解释",
+      "E": "课程归纳或有边界推断"
+    },
+    "scoring": "不求平均分。分别记录 correctness、mechanism、evidence、judgment 和 communication，每项 1-5。"
+  },
+  "questions": [
+    {
+      "id": "cmp-q01",
+      "level": "L2",
+      "question": "Harness 与模型 API Client、Agent Loop 有什么区别？请用 DeepSeek Harness 举例。",
+      "shortAnswer": "API Client 处理 provider 协议，Agent Loop 驱动‘模型 -> 工具 -> 模型’的多步闭环，Harness 则连同状态、工具管线、权限/隔离、恢复、扩展和产品入口一起组成可运行系统。DSH 的 DeepSeek adapter 只是其 LLM seam 中一个插件，loop、session、tools 也分属独立插件。",
+      "longAnswer": [
+        "第一层是 model adapter：认证、HTTP/SSE、消息/tool schema/usage/error 的翻译。它不决定完整任务何时结束。",
+        "第二层是 loop：它从 session 组装请求，读模型 tool call，执行工具并触发下一次请求，同时管理 turn/step/stop/cancel。",
+        "第三层是 Harness：它还要定义工具注册和 policy，会话可回放与 resume/fork，approval 与 sandbox，provider/execution-world 替换，以及 Web/headless/SDK 入口。",
+        "这是课程的分析定义（Tier E），不是声称行业只能使用这一个术语边界。DSH 的包结构和事件流提供了 Tier A 实例。"
+      ],
+      "rubric": {
+        "strong": "用可观测责任分层，说出一条 tool-call 轨迹，能把 adapter、loop、state/policy/surface 映射到 DSH 具体包，主动说明定义边界。",
+        "partial": "知道 Harness 不只是 API，但只列功能，没有说状态、停止和失败所有者。",
+        "weak": "把 Harness 说成 prompt 模板、HTTP SDK，或因为有 Web UI 才称为 Harness。"
+      },
+      "commonMistakes": ["把 tool-call schema 当成工具已执行", "认为一个 while 循环已包含持久化和安全语义", "把 DeepSeek Harness 误称为模型"],
+      "followups": ["如果没有 persistence，仍可以叫 Harness 吗？你的适用边界是什么？", "哪个事件能证明工具真正执行而不是模型只输出了调用意图？"],
+      "evidence": [{ "tier": "A", "label": "DSH architecture", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "docs/architecture.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "DSH DeepSeek adapter", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/llm/llm-deepseek/README.md", "verifiedAt": "2026-08-13" }, { "tier": "E", "label": "课程分层定义", "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a", "commit": "47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }
+    },
+    {
+      "id": "cmp-q02",
+      "level": "L3",
+      "question": "用一个架构主轴概括 DeepSeek Harness、Claude Code 和 Pi，并说明为什么不能由此直接排名。",
+      "shortAnswer": "DSH 的主轴是 Cordis 插件组合，Pi 的主轴是可编程的小核心终端 Harness，Claude Code 的公开主轴是跨 Terminal/IDE/Desktop/Web 的成熟产品与 SDK 契约。架构解释取舍，但任务成功率还由模型、tools、prompt、配置和评测集共同决定。",
+      "longAnswer": ["DSH 把 adapter、registry、session 和 loop 都插件化，强调服务、事件、scope/effect 和 profile/bundle 组装。", "Pi 公开 agent-core、multi-provider API、coding-agent 和 TUI，通过 TypeScript extensions 直接扩展工具、事件和 UI。", "Claude Code 官方当前对外承诺多界面、permissions/sandbox、plugins/subagents/schedules 和 Agent SDK；对它的内部类设计应保持 unknown。", "结论应是‘什么约束下选谁’，不是‘谁架构更高级’。"],
+      "rubric": { "strong": "每个系统给出一个主轴、一个代价和证据边界，最后给出可验证的选型指标。", "partial": "三者定位大体正确，但没有说明公开证据深度差异。", "weak": "用‘复杂/简单’直接得出智能或性能排名。" },
+      "commonMistakes": ["宣称 Claude Code 的未公开内部架构", "用 GitHub stars 代替任务评测", "忽略 DSH developer preview"],
+      "followups": ["如果团队只有两名平台工程师，你会如何修正选型？", "设计一个能推翻你首选结论的任务。"],
+      "evidence": [{ "tier": "A", "label": "DSH architecture", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "docs/architecture.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi documentation", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/index.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "packages/coding-agent/docs/index.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code overview", "url": "https://code.claude.com/docs/en/overview", "verifiedAt": "2026-08-13" }, { "tier": "E", "label": "架构不代替任务评测的课程推论", "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q03",
+      "level": "L3",
+      "question": "三者的开源性和可审计性如何准确表述？",
+      "shortAnswer": "DSH 与 Pi 的锁定核心仓库是 MIT 且包含运行时实现。Claude Code 有公开仓库、插件与 SDK 文档，但当前仓库 LICENSE 为 all rights reserved/商业条款，且公开树不是与前两者同等的完整核心源码。",
+      "longAnswer": ["Open source 至少要分成 source availability、license、core completeness 和 extension contract 四个问题。", "DSH 和 Pi 允许学习者顺着 Agent Loop、session、tool execution 查到实现，并在 MIT 条件下修改分发。", "Claude Code 公开插件、hooks、MCP、Agent SDK 等产品扩展契约，因此说‘完全不可扩展’也是错的。", "精确结论是两种可扩展性不同：修改可审计核心，对比使用公开产品/SDK 扩展点。"],
+      "rubric": { "strong": "主动检查 LICENSE 与仓库文件树，区分核心可修改性和 plugin/SDK 可扩展性。", "partial": "知道 DSH/Pi 更开放，但把 Claude Code 说成‘没有仓库’。", "weak": "只看仓库是否 public，不看 license 和是否含核心。" },
+      "commonMistakes": ["把 public repository 当成 MIT/Apache 许可", "把可写 plugin 当成可替换核心 loop", "仍使用 Pi 旧仓库名作当前来源而不说明迁移"],
+      "followups": ["如果企业只需要加审计 hook，核心不开源还是阻断吗？", "你会如何验证一个新版本的授权没有改变？"],
+      "evidence": [{ "tier": "A", "label": "DSH license", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/LICENSE", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "LICENSE", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi license", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/LICENSE", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "LICENSE", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code repository license", "url": "https://github.com/anthropics/claude-code/blob/be90077c6a353f292fa612d97173865a9ab21b83/LICENSE.md", "commit": "be90077c6a353f292fa612d97173865a9ab21b83", "path": "LICENSE.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code plugins", "url": "https://code.claude.com/docs/en/plugins", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeRepository": "be90077", "verifiedAt": "2026-08-13" }
+    },
+    {
+      "id": "cmp-q04",
+      "level": "L4",
+      "question": "DSH 和 Pi 都有 turn/step/event，你如何避免在架构对比中产生假等价？",
+      "shortAnswer": "先定义可观测边界，再对齐名词。DSH 的 step 是一次 model request 加 tool calls，turn 可含多个 step；Pi agent-core 文档的 turn 就是一次 assistant response 和工具执行。两者语义接近的单位名称不同。",
+      "longAnswer": ["先画事件序列：输入何时被 claim，请求何时开始，tool result 何时持久化，队列消息何时消费，什么事件表示完全空闲。", "再对齐 invariants：一个 tool result 是否必须对应 tool call，取消是否保留队列，完成事件何时对订阅者可见。", "最后比较生命周期：DSH 通过 durable session events 与 live waterfalls 分域；Pi 的 Agent.subscribe 对 UI/event flow 提供明确顺序。", "Claude Code 只对齐公开 SDK/product 契约，不伪造同等内部 event map。"],
+      "rubric": { "strong": "画出事件序列，对齐输入、model call、tool、persistence、stop 五个边界，明确 DSH/Pi turn 语义差异。", "partial": "说两者都是 tool loop，但不能给出事件序列或 invariant。", "weak": "仅因名词相同就声称内部实现等价。" },
+      "commonMistakes": ["把 DSH turn 直接对齐 Pi turn", "忽略工具并发后的结果顺序", "用 UI 事件推断 durable log"],
+      "followups": ["如果一个模型同时调三个工具，你要求哪些顺序不变式？", "工具执行后收到 steering message，应当落在哪个边界？"],
+      "evidence": [{ "tier": "A", "label": "DSH turn flow", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md#turn-flow", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "docs/architecture.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi event flow", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/agent/README.md#event-flow", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "packages/agent/README.md", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "verifiedAt": "2026-08-13" }
+    },
+    {
+      "id": "cmp-q05",
+      "level": "L3",
+      "question": "对比三者的插件扩展模型，并给出一个不应该使用插件的场景。",
+      "shortAnswer": "DSH 用 Cordis plugin/service/event/scope/effect 组成整个运行时；Pi 用同进程 TypeScript extension 注册工具、事件、命令和 UI；Claude Code plugin 打包 skills、agents、hooks、MCP/LSP 等公开产品扩展点。若要隔离不信任代码，同进程插件本身不是安全边界。",
+      "longAnswer": ["DSH 的插件粒度到运行时服务，注册是可逆 effect，能按 scope 卸载；代价是组合图与事件顺序更复杂。", "Pi extension 比较直接，能改工具、context、compaction 和 TUI，但官方明示 extension 拥有完整系统权限。", "Claude Code plugins 优先是可分发的产品扩展包；可以说它包含哪些公开部件，但不保证核心 service 都可替换。", "对不信任扩展，应放到进程/容器/远程服务边界，通过受限协议接入，而不是直接加载。"],
+      "rubric": { "strong": "说出三者扩展单元、生命周期和信任边界，能区分可扩展与可隔离。", "partial": "能列出 plugin/extension 功能，没有讲 scope/unload/security。", "weak": "把插件系统自动当成 sandbox，或宣称三者插件粒度完全一致。" },
+      "commonMistakes": ["从 Claude Code plugin 功能推断未公开 core injection", "忽略 Pi extension 是任意代码", "认为 DSH reversible effect 能撤销插件已经造成的所有外部副作用"],
+      "followups": ["一个插件启动了子进程，卸载时你要求什么 settlement contract？", "怎样让第三方工具既可用又不获得宿主全权？"],
+      "evidence": [{ "tier": "A", "label": "DSH Cordis composition", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md#cordis", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "docs/architecture.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi extension trust and capabilities", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/extensions.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "packages/coding-agent/docs/extensions.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code plugins", "url": "https://code.claude.com/docs/en/plugins", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q06",
+      "level": "L4",
+      "question": "对比三者的 session、resume 和 fork，并说明‘fork 成功’为什么不代表工作区可回滚。",
+      "shortAnswer": "DSH 从 append-only event log 投影模型历史，并在已完成 turn 边界 fork；Pi 用 JSONL id/parentId 树同时支持同文件 branch 和新会话 fork/clone；Claude Agent SDK 承诺 continue/resume/fork。三者这里首先分支的都是会话历史，文件变更需要 Git/worktree/checkpoint 等独立机制。",
+      "longAnswer": ["Session 需要分成 durable facts、model-visible projection 和 external world state。会话日志可以重建请求，但不能凭空恢复文件系统、进程或外部 API 副作用。", "DSH 的 fork 受稳定边界约束，锁定版不实现 Pi 式同会话 entry tree。", "Pi 的 `/tree` 在同一 session 文件里建新 branch，`/fork` 与 `/clone` 产生新 session 文件，语义不可混用。", "Claude SDK 文档主动提醒 fork 复制 conversation，不复制 filesystem，这是对所有 Agent 会话系统都有价值的边界。"],
+      "rubric": { "strong": "分清 log/projection/world state，能准确说明 DSH stable boundary、Pi tree/fork/clone 和 Claude conversation-only fork。", "partial": "知道三者能 resume/fork，但没有区分同文件分支、新会话与工作区。", "weak": "认为 fork session 会自动恢复所有文件和外部副作用。" },
+      "commonMistakes": ["把 JSONL 文件格式当成三者相同实现", "忽略 fork boundary 可能不同", "用 session replay 代替 idempotency/compensation"],
+      "followups": ["如果 fork 前已向 Jira 创建 issue，新分支如何防止重复创建？", "设计一个 session fork + git worktree 的一致性协议。"],
+      "evidence": [{ "tier": "A", "label": "DSH session", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/core/session/README.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi sessions", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/sessions.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "packages/coding-agent/docs/sessions.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude SDK sessions", "url": "https://code.claude.com/docs/en/agent-sdk/sessions", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q07",
+      "level": "L4",
+      "question": "请对比三者的 permission 与 sandbox，你会如何给一个未信任仓库设计执行边界？",
+      "shortAnswer": "Permission 决定允不允许，sandbox 强制已允许代码能触达哪里。DSH 内置分层且文件效应隔离 fail closed，但不承诺网络/凭据隔离；Claude Code 公开 deny/ask/allow 和 Bash 文件+网络 sandbox，也明列局限；Pi 默认继承进程权限，需要用 micro-VM/容器/外部 sandbox。",
+      "longAnswer": ["先定威胁模型：恶意仓库可以诱导读取 SSH key、外传、修改 shell rc、访问 Docker socket 或利用过宽写目录。", "DSH 若只用内置 sandbox，还要另行限制 network/credentials；更强边界可替换成远程/容器 execution world。", "Claude Code 要收紧 allowedDomains、write paths、Unix sockets、excluded commands 与环境凭据，不因开启 sandbox 就停止威胁建模。", "Pi 最稳妥的是把整个进程放入容器/策略沙箱，或确保所有内建与扩展工具都路由到 VM；不能只覆盖 Bash 而漏掉 extension tool。"],
+      "rubric": { "strong": "先给 threat model，分离 policy/enforcement，对每个产品说出官方边界与剩余风险，提供 fail-closed 验证。", "partial": "知道 Pi 需外部沙箱，DSH/Claude 有内置机制，但没有讲 network/credential/socket 边界。", "weak": "把弹窗审批当 OS 隔离，或笼统声称某个产品‘完全安全’。" },
+      "commonMistakes": ["误称 DSH 内置 sandbox 隔离网络和凭据", "忽略 Claude Code 文档公开的 TLS/domain-fronting 局限", "Pi 只路由内建 Bash 而不处理 extension tools"],
+      "followups": ["开发者批准 `npm test`，为什么还可能泄露凭据？", "你如何做一个证明 sandbox fail-closed 而不是 fail-open 的测试？"],
+      "evidence": [{ "tier": "A", "label": "DSH sandbox limitations", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sandbox/sandbox/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/sandbox/sandbox/README.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude permissions", "url": "https://code.claude.com/docs/en/permissions", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude sandbox limitations", "url": "https://code.claude.com/docs/en/sandboxing#limitations", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi permissions and containerization", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md#permissions--containerization", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "README.md", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q08",
+      "level": "L4",
+      "question": "三者的多 Agent/自动化能力有什么所有权差异？什么时候你会拒绝使用多 Agent？",
+      "shortAnswer": "DSH 把 subagent provider 和 workflow engine 作为显式运行时 seam；Claude Code 官方产品提供 subagents、teams/background agents 与 Agent SDK；Pi 核心仓库聚焦可扩展单 Agent，多 Agent 可由 extension/SDK 或 pi-chat 组合。任务无法并行、共享状态高冲突或验证成本高于收益时，应拒绝多 Agent。",
+      "longAnswer": ["DSH provider seam 可把子 Agent 路由到进程内 spawn/fork、Claude Code、Codex、ACP 或 DSH SDK；workflow 可 fan-out，但锁定版无 journaling/resume，所以崩溃恢复不能过度承诺。", "Claude Code 可以陈述官方公开的 subagent/team/background/schedule 行为，但不应伪造其未公开调度器实现。", "Pi 的 extension 和 SDK 足以搭组合层，但它不意味核心仓库已承诺与 DSH 同构的 provider seam。", "多 Agent 的 ship gate 应至少比较单 Agent baseline：成功率、wall time、token/cost、合并冲突、重复工作、失败传播和最终 verifier 通过率。"],
+      "rubric": { "strong": "分清 runtime seam、product capability 与 user-built composition，给出单 Agent baseline 和拒绝多 Agent 的量化条件。", "partial": "会列子 Agent 功能，但不讲归属层、恢复和 verifier。", "weak": "认为 Agent 数量越多效果越好，或把 worker report 当成独立验收。" },
+      "commonMistakes": ["声称 DSH workflow 已可崩溃续跑", "对 Claude Code 内部调度作无证据断言", "将 Pi 可编程性误说成内建固定多 Agent 契约"],
+      "followups": ["两个子 Agent 修改同一文件时，状态和代码合并谁负责？", "子 Agent 自报 completed，你会怎样做独立验证？"],
+      "evidence": [{ "tier": "A", "label": "DSH subagent family", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/subagent/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/subagent/README.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "DSH workflow limitations", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/workflow/workflow/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/workflow/workflow/README.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code multi-agent capabilities", "url": "https://code.claude.com/docs/en/overview#what-you-can-do", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi scope and pi-chat", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "README.md", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q09",
+      "level": "L3",
+      "question": "三者的模型/provider 策略如何影响架构选型？",
+      "shortAnswer": "DSH 把 LLM 当显式可替换 seam，既有 DeepSeek 直连也有 pi-ai adapter；Pi 的 pi-ai 本身是 multi-provider；Claude Code 产品围绕 Claude，但官方 overview 也说 CLI/VS Code 支持第三方 provider。选型应比较组合后的能力、协议差异、缓存/重放、错误语义和运维，不只看模型列表。",
+      "longAnswer": ["Provider-neutral vocabulary 不意味 provider-identical behavior。reasoning、tool arguments、usage/cache、retry-after、stream termination 和 replay metadata 都可能有差异。", "DSH 的直连 adapter 详细标准化 DeepSeek SSE、reasoning passback 和错误类型；pi-ai adapter 是另一 route，说明可以并存不同实现。", "Pi models/provider 是核心特征，可配自定义 OpenAI-compatible/Anthropic/Google 协议。", "Claude Code 的品牌模型偏好与第三方 provider 支持需同时陈述，不应简化成‘只能 Claude API’。"],
+      "rubric": { "strong": "除模型数量外，能说出 wire semantics、error/retry、replay/cache 与 credential routing，并识别 Claude Code 第三方 provider 边界。", "partial": "知道 DSH/Pi multi-provider，Claude Code 偏 Claude，但忽略协议与运行时差异。", "weak": "认为换 model id 是唯一工作，或误说 Claude Code 绝对不能第三方 provider。" },
+      "commonMistakes": ["把 OpenAI-compatible 当成所有细节兼容", "忽略模型历史中 provider-native replay metadata", "将官方默认 provider 与唯一 provider 混淆"],
+      "followups": ["从 DeepSeek 切到 OpenAI-compatible gateway 时，你要做哪些 conformance tests？", "请设计一个请求级 model route 快照，保证中途配置变更不污染已开始请求。"],
+      "evidence": [{ "tier": "A", "label": "DSH DeepSeek adapter", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/llm/llm-deepseek/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "packages/llm/llm-deepseek/README.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi custom models", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/packages/coding-agent/docs/models.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "packages/coding-agent/docs/models.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code provider support", "url": "https://code.claude.com/docs/en/overview", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q10",
+      "level": "L5",
+      "question": "一家企业要同时交付桌面编码体验、CI 自动化、自定义模型网关和未信任代码隔离，你会如何在三者中做选型？",
+      "shortAnswer": "先定义 threat model 和固定任务集，再决定是采购成熟产品还是自建运行时。Claude Code 是多界面和产品管理的优先 baseline；DSH 适合需要审计/替换 runtime seam 与定制 Web/headless 组合的团队；Pi 适合终端优先、小核心快速改造。但三者都要用同任务、同模型条件和同威胁模型做实测，Pi/DSH 更需自行承担产品化成本。",
+      "longAnswer": ["第一步是硬门禁：数据边界、网络 egress、credential、filesystem、socket、审批记录、恢复 RPO/RTO、部署平台与不可接受的 fail-open。", "第二步是产品要求：Desktop/IDE/Web/CLI、会话接力、审批 UX、企业管理、SDK/CI 和运维所有权。", "第三步是实验：固定任务集上比 success@1、耗时、成本、人工审批数、工具恢复、越权阻断和没有误阻的比例。", "第四步是可逆决策：设置试点周期、退出条件和数据导出路径。架构上的喜好不得绕过验收数据。"],
+      "rubric": { "strong": "从威胁模型、产品入口、运行时可控性、评测和退出条件五层回答，且不过度声称任何产品。", "partial": "能根据桌面、CLI、定制需求做初选，但没有 threat model、基准指标或退出路径。", "weak": "仅依据品牌、开源标签或功能数量下结论。" },
+      "commonMistakes": ["将课程 desktop shell 冒充 DSH 官方桌面产品", "忽略 Claude Code 的授权/数据/运营条件", "忽略 Pi 隔离和 DSH developer-preview 维护成本", "没有用相同模型/任务控制变量"],
+      "followups": ["请给出 6 周试点的三个 ship gate 和三个立即中止条件。", "如果只有两个平台人力，哪个设计决策最先改变？", "如果必须私有化且替换全部 provider，你会怎么缩小候选集？"],
+      "evidence": [{ "tier": "A", "label": "DSH developer preview and Web", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "README.md", "verifiedAt": "2026-08-13" }, { "tier": "A", "label": "Pi scope and permissions", "url": "https://github.com/earendil-works/pi/blob/6f707eb36064e82af9c1320a7634f4dfad21049b/README.md", "commit": "6f707eb36064e82af9c1320a7634f4dfad21049b", "path": "README.md", "verifiedAt": "2026-08-13" }, { "tier": "B", "label": "Claude Code product surfaces", "url": "https://code.claude.com/docs/en/overview", "verifiedAt": "2026-08-13" }, { "tier": "E", "label": "课程的约束驱动选型方法", "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "pi": "6f707eb", "claudeCodeDocs": "current@2026-08-13" }
+    },
+    {
+      "id": "cmp-q11",
+      "level": "L4",
+      "question": "DeepSeek Harness 仍是 developer preview。你会怎样升级课程锁定版本，同时避免读者今天能跑、明天全坏？",
+      "shortAnswer": "把版本升级当契约迁移：先锁定新 commit，比较 CLI、Cordis、session event、tool 与 SDK 契约，再跑 Mini DSH 映射审计、官方 keyless smoke 和受控模型 E2E；旧版文档与证据快照在新门禁全部通过前继续保留。",
+      "longAnswer": ["建立版本矩阵，记录每条课程主张对应的 commit、path 和测试，不把 main 分支当稳定 API。", "按破坏半径排序：构建与入口、plugin apply/effect、profile/patch、session schema、tool pipeline、SDK JSON-RPC。", "自动测试只能证明已编码契约；对语义变化还要人工复核白皮书、图和面试答案。", "升级必须可回退：新旧 Workbench 缓存隔离，发布用固定 tag，失败不覆盖上一版可用产物。"],
+      "rubric": { "strong": "给出锁定、差异分析、分层测试、内容复核和回滚策略，并区分 build pass 与语义兼容。", "partial": "知道要 pin 版本和跑测试，但没有证据迁移或回滚。", "weak": "直接跟随 main/latest，或只看 TypeScript 编译通过。" },
+      "commonMistakes": ["把 semver pre-release 当稳定兼容承诺", "升级依赖却不更新源码证据 URL", "覆盖旧缓存导致无法快速回退"],
+      "followups": ["哪个契约变化会迫使你重写 S12 插件？", "如何判断只需更新白皮书，而不需要改 Mini DSH？"],
+      "evidence": [{ "tier": "A", "label": "DSH developer preview", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/README.md", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "README.md", "verifiedAt": "2026-08-13" }, { "tier": "E", "label": "课程版本迁移方法", "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "verifiedAt": "2026-08-13" }
+    },
+    {
+      "id": "cmp-q12",
+      "level": "L4",
+      "question": "如果一个 Agent 任务失败，你需要哪些可观测数据才能判断问题出在模型、Harness、工具还是外部世界？",
+      "shortAnswer": "至少关联 session/turn/step、模型请求与结束原因、tool call/result、审批与沙箱决策、取消信号、provider usage/error 和外部副作用标识；同时把完整持久事件与临时 waterfall/日志分域，避免把 UI 日志误当事实源。",
+      "longAnswer": ["模型层记录 route 快照、request id、finish reason、usage、retry 和归一化错误，但不记录凭据。", "Harness 层记录 turn/step 边界、request reconstruction、compaction、steering 消费和终止所有者。", "工具层记录参数校验、policy decision、sandbox backend、开始/结束/取消，以及可用于幂等或补偿的 effect id。", "分析时先还原时间线，再判断事实是否持久化；控制台输出可以辅助诊断，但不能替代 append-only session。"],
+      "rubric": { "strong": "按模型、运行时、工具、外部副作用分层，给出关联 ID、终止语义、敏感信息边界和一条可重放时间线。", "partial": "会看日志和 tool result，但缺少 turn/step、policy 或 effect 归属。", "weak": "只保存最终对话文本，或为调试打印完整凭据和环境变量。" },
+      "commonMistakes": ["把流式 UI event 当 durable event", "只记录异常字符串不记录 phase 与 owner", "日志包含 API key 或完整敏感工具输出"],
+      "followups": ["如何区分 provider 已扣费但响应在本地丢失？", "Compaction 后怎样证明失败来自摘要信息损失？"],
+      "evidence": [{ "tier": "A", "label": "DSH turn flow and event domains", "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.md#turn-flow", "commit": "47f943859bef60e4160492346772ded9b24f765a", "path": "docs/architecture.md", "verifiedAt": "2026-08-13" }, { "tier": "E", "label": "课程可观测性映射", "url": "https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a", "verifiedAt": "2026-08-13" }],
+      "version": { "deepseekHarness": "47f9438", "verifiedAt": "2026-08-13" }
+    }
+  ]
+}

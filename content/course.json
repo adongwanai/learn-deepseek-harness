@@ -1,0 +1,61 @@
+{
+  "title": "从零构建 Mini DeepSeek Harness",
+  "promise": "12 个高密度章节逐步写出可运行 Mini DSH，并用锁定源码证据连接到官方 DeepSeek Harness。",
+  "chapterContract": [
+    "mentalModel",
+    "problem",
+    "mechanism",
+    "runnableCode",
+    "sourceDiff",
+    "trace",
+    "officialEvidence",
+    "tradeoffs",
+    "lab",
+    "misconceptions",
+    "interview"
+  ],
+  "parts": [
+    {
+      "id": "orientation",
+      "title": "Part 1 · 定位",
+      "chapters": [
+        { "id": "s01", "slug": "compare-claude-pi-dsh", "title": "Harness、Claude Code、Pi 与 DSH", "artifact": "comparison" }
+      ]
+    },
+    {
+      "id": "spine",
+      "title": "Part 2 · 可执行脊柱",
+      "chapters": [
+        { "id": "s02", "slug": "agent-loop", "title": "最小 Agent Loop", "artifact": "runnable", "lesson": "s02-agent-loop" },
+        { "id": "s03", "slug": "tools-adapter", "title": "Tool Registry 与 DeepSeek Adapter", "artifact": "runnable", "lesson": "s03-tools-adapter" },
+        { "id": "s04", "slug": "cordis-lifecycle", "title": "Cordis Plugin、Scope 与 Effect", "artifact": "runnable", "lesson": "s04-cordis-lifecycle" },
+        { "id": "s05", "slug": "turn-step-waterfall", "title": "Turn、Step 与 Event Waterfall", "artifact": "runnable", "lesson": "s05-turn-step-waterfall" }
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "Part 3 · 可恢复会话",
+      "chapters": [
+        { "id": "s06", "slug": "session-reconstruction", "title": "Session Log 与 Request Reconstruction", "artifact": "runnable", "lesson": "s06-session-reconstruction" },
+        { "id": "s07", "slug": "steering-resume-fork", "title": "Steering、Resume 与 Fork", "artifact": "runnable", "lesson": "s07-steering-resume-fork" },
+        { "id": "s08", "slug": "context-compaction", "title": "Context、Compaction 与信息损失", "artifact": "runnable", "lesson": "s08-context-compaction" }
+      ]
+    },
+    {
+      "id": "execution",
+      "title": "Part 4 · 执行与安全",
+      "chapters": [
+        { "id": "s09", "slug": "tool-pipeline", "title": "Tool Pipeline、并发与取消", "artifact": "runnable", "lesson": "s09-tool-pipeline" },
+        { "id": "s10", "slug": "permission-sandbox", "title": "Permission 与 Sandbox", "artifact": "runnable", "lesson": "s10-permission-sandbox" },
+        { "id": "s11", "slug": "subagent-goal-workflow", "title": "Subagent、Goal 与 Workflow", "artifact": "runnable", "lesson": "s11-subagent-goal-workflow" }
+      ]
+    },
+    {
+      "id": "graduation",
+      "title": "Part 5 · 官方毕业项目",
+      "chapters": [
+        { "id": "s12", "slug": "official-surfaces-plugin", "title": "Web、Headless、SDK 与官方插件", "artifact": "capstone", "lesson": "s12-official-plugin" }
+      ]
+    }
+  ]
+}

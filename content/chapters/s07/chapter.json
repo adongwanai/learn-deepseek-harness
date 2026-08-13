@@ -1,0 +1,221 @@
+{
+  "meta": {
+    "id": "s07",
+    "slug": "steering-resume-fork",
+    "title": "Steering、Resume 与 Fork",
+    "artifact": "runnable",
+    "summary": "Steering 在当前 turn 的安全边界生效，follow-up 留给下一 turn；resume 重建同一分支，fork 复制不可变前缀。",
+    "learningOutcomes": [
+      "解释Steering、Resume 与 Fork解决的工程问题",
+      "运行 lessons/s07-steering-resume-fork 的确定性测试",
+      "用锁定官方源码证据区分事实与课程推断"
+    ]
+  },
+  "mentalModel": {
+    "oneSentence": "Steering 在当前 turn 的安全边界生效，follow-up 留给下一 turn；resume 重建同一分支，fork 复制不可变前缀。"
+  },
+  "problem": {
+    "question": "用户中途改意图、进程重启或需要探索另一方案时，简单追加 user message 会混淆因果边界。"
+  },
+  "mechanism": {
+    "steps": [
+      "Inbox 区分 steer 与 follow-up",
+      "消费行为也写入事件日志",
+      "版本化 snapshot 恢复事件序列",
+      "fork 只复制指定 seq 之前的前缀"
+    ]
+  },
+  "runnableCode": {
+    "purpose": "运行本章累计实现：Steering、Resume 与 Fork",
+    "filename": "lessons/s07-steering-resume-fork/code.ts",
+    "language": "typescript",
+    "code": "export * from '../s06-session-reconstruction/code.js'\n\nimport { Log } from '../s06-session-reconstruction/code.js'\n\nexport interface InboxItem { kind: 'steer' | 'follow-up'; text: string }\n\nexport class Inbox {\n  private readonly items: InboxItem[] = []\n  constructor(private readonly log: Log) {}\n\n  enqueue(kind: InboxItem['kind'], text: string): void {\n    this.items.push({ kind, text })\n    this.log.append('inbox/enqueue', { kind, text })\n  }\n\n  consume(kind: InboxItem['kind']): InboxItem[] {\n    const selected = this.items.filter((item) => item.kind === kind)\n    for (const item of selected) {\n      this.items.splice(this.items.indexOf(item), 1)\n      this.log.append('inbox/consume', item)\n    }\n    return selected\n  }\n\n  pending(): readonly InboxItem[] { return this.items }\n}\n\nexport function buildSteeredSession(): { session: Log; fork: Log; pending: string[] } {\n  const session = new Log()\n  session.append('turn/start', { turn: 1 })\n  const inbox = new Inbox(session)\n  inbox.enqueue('steer', 'inspect tests before editing')\n  inbox.enqueue('follow-up', 'summarize the evidence')\n  inbox.consume('steer')\n  session.append('turn/end', { turn: 1, reason: 'steered' })\n  return { session, fork: session.fork(), pending: inbox.pending().map((item) => item.text) }\n}\n",
+    "testFilename": "lessons/s07-steering-resume-fork/code.test.ts",
+    "testCode": "import { expect, it } from 'vitest'\nimport { buildSteeredSession, Log } from './code.js'\n\nit('separates steering, follow-up, resume snapshot, and fork boundaries', () => {\n  const { session, fork, pending } = buildSteeredSession()\n  const resumed = new Log()\n  for (const event of session.events) resumed.append(event.type, event.data)\n  expect(resumed.events.filter((event) => event.type === 'inbox/consume')).toHaveLength(1)\n  expect(pending).toEqual(['summarize the evidence'])\n  expect(fork.events.at(-1)?.type).toBe('turn/end')\n  expect(() => session.fork(1)).toThrow('stable turn boundary')\n})\n",
+    "run": [
+      "pnpm exec vitest run lessons/s07-steering-resume-fork/code.test.ts"
+    ],
+    "expected": [
+      "本章测试全部通过"
+    ],
+    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+  },
+  "sourceDiff": {
+    "from": "lessons/s06-session-reconstruction/code.ts",
+    "to": "lessons/s07-steering-resume-fork/code.ts",
+    "patch": "diff --git a/lessons/s06-session-reconstruction/code.ts b/lessons/s07-steering-resume-fork/code.ts\nindex 36fa6ad..5b7561e 100644\n--- a/lessons/s06-session-reconstruction/code.ts\n+++ b/lessons/s07-steering-resume-fork/code.ts\n@@ -1,44 +1,37 @@\n-export * from '../s05-turn-step-waterfall/code.js'\n+export * from '../s06-session-reconstruction/code.js'\n \n-export interface Event<T = unknown> { seq: number; type: string; data: T }\n+import { Log } from '../s06-session-reconstruction/code.js'\n \n-export class Log {\n-  readonly events: Event[] = []\n+export interface InboxItem { kind: 'steer' | 'follow-up'; text: string }\n \n-  append<T>(type: string, data: T): Event<T> {\n-    const event = Object.freeze({ seq: this.events.length + 1, type, data })\n-    this.events.push(event)\n-    return event\n-  }\n-\n-  messages(): unknown[] {\n-    return this.events.filter((event) => event.type === 'message').map((event) => event.data)\n-  }\n+export class Inbox {\n+  private readonly items: InboxItem[] = []\n+  constructor(private readonly log: Log) {}\n \n-  request(): Array<{ role: string; content: string }> {\n-    return this.events.flatMap((event) => {\n-      if (event.type !== 'message' || !event.data || typeof event.data !== 'object') return []\n-      const message = event.data as { role?: unknown; content?: unknown; visibleToModel?: unknown }\n-      if (message.visibleToModel === false || typeof message.role !== 'string' || typeof message.content !== 'string') return []\n-      return [{ role: message.role, content: message.content }]\n-    })\n+  enqueue(kind: InboxItem['kind'], text: string): void {\n+    this.items.push({ kind, text })\n+    this.log.append('inbox/enqueue', { kind, text })\n   }\n \n-  fork(atSeq = this.events.length): Log {\n-    if (!Number.isInteger(atSeq) || atSeq < 0 || atSeq > this.events.length) throw new Error('invalid fork sequence')\n-    const prefix = this.events.slice(0, atSeq)\n-    let openTurn = 0\n-    let openStep = 0\n-    for (const event of prefix) {\n-      if (event.type === 'turn/start') openTurn += 1\n-      if (event.type === 'turn/end') openTurn -= 1\n-      if (event.type === 'step/start') openStep += 1\n-      if (event.type === 'step/end') openStep -= 1\n-      if (openTurn < 0 || openStep < 0 || openStep > openTurn) throw new Error('invalid turn/step enclosure')\n+  consume(kind: InboxItem['kind']): InboxItem[] {\n+    const selected = this.items.filter((item) => item.kind === kind)\n+    for (const item of selected) {\n+      this.items.splice(this.items.indexOf(item), 1)\n+      this.log.append('inbox/consume', item)\n     }\n-    if (openTurn !== 0 || openStep !== 0) throw new Error(`fork sequence ${atSeq} is not a stable turn boundary`)\n-    const fork = new Log()\n-    for (const event of prefix) fork.append(event.type, structuredClone(event.data))\n-    return fork\n+    return selected\n   }\n+\n+  pending(): readonly InboxItem[] { return this.items }\n+}\n+\n+export function buildSteeredSession(): { session: Log; fork: Log; pending: string[] } {\n+  const session = new Log()\n+  session.append('turn/start', { turn: 1 })\n+  const inbox = new Inbox(session)\n+  inbox.enqueue('steer', 'inspect tests before editing')\n+  inbox.enqueue('follow-up', 'summarize the evidence')\n+  inbox.consume('steer')\n+  session.append('turn/end', { turn: 1, reason: 'steered' })\n+  return { session, fork: session.fork(), pending: inbox.pending().map((item) => item.text) }\n }\n",
+    "note": "此 unified diff 由课程磁盘源码生成；后续章节只能在上一章累计入口上新增机制。"
+  },
+  "trace": {
+    "scenario": "执行 Steering、Resume 与 Fork 的最小验证",
+    "events": [
+      {
+        "seq": 1,
+        "owner": "caller",
+        "event": "step/1",
+        "stateChange": "Inbox 区分 steer 与 follow-up"
+      },
+      {
+        "seq": 2,
+        "owner": "mini-dsh",
+        "event": "step/2",
+        "stateChange": "消费行为也写入事件日志"
+      },
+      {
+        "seq": 3,
+        "owner": "mini-dsh",
+        "event": "step/3",
+        "stateChange": "版本化 snapshot 恢复事件序列"
+      },
+      {
+        "seq": 4,
+        "owner": "mini-dsh",
+        "event": "step/4",
+        "stateChange": "fork 只复制指定 seq 之前的前缀"
+      }
+    ],
+    "readingGuide": "沿 seq 观察状态所有权；源码证据用于对照官方契约，不表示 Mini DSH 是官方替代品。"
+  },
+  "officialEvidence": {
+    "versionWarning": "所有官方事实固定在 47f9438 / 0.1.0-rc.5；developer preview 可能不兼容升级。",
+    "evidence": [
+      {
+        "tier": "A",
+        "label": "官方 Agent inbox contract",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/core/agent/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Session fork API",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "packages/core/session/README.md",
+        "verifiedAt": "2026-08-14"
+      },
+      {
+        "tier": "A",
+        "label": "官方 Session recovery 说明",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+        "commit": "47f943859bef60e4160492346772ded9b24f765a",
+        "path": "docs/subsystems/session.md",
+        "verifiedAt": "2026-08-14"
+      }
+    ]
+  },
+  "tradeoffs": {
+    "items": [
+      {
+        "decision": "Steering、Resume 与 Fork",
+        "judgment": "更明确的控制语义需要额外事件类型，并规定何时允许注入和分叉。"
+      }
+    ]
+  },
+  "lab": {
+    "goal": "改动并验证 Steering、Resume 与 Fork 的一个边界条件",
+    "tasks": [
+      "阅读 lessons/s07-steering-resume-fork/code.ts 与测试",
+      "先增加一个失败路径测试",
+      "只修改本章机制使测试通过",
+      "定位 packages/core/agent/README.md 中的官方对应概念"
+    ],
+    "verify": [
+      "npx vitest run lessons/s07-steering-resume-fork",
+      "能口头说明课程实现与官方实现的差异"
+    ],
+    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+  },
+  "misconceptions": {
+    "items": [
+      {
+        "wrong": "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。",
+        "correction": "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。"
+      }
+    ]
+  },
+  "interview": {
+    "questions": [
+      {
+        "id": "s07-q01",
+        "question": "Steering、follow-up、resume、fork 为什么不能共用一个 appendMessage？",
+        "shortAnswer": "它们作用的时间与分支语义不同；统一成消息会丢失当前步控制、下一轮排队、恢复和分叉边界。",
+        "longAnswer": "它们作用的时间与分支语义不同；统一成消息会丢失当前步控制、下一轮排队、恢复和分叉边界。 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。",
+        "rubric": {
+          "strong": "说清机制、事件顺序、失败边界并引用锁定源码。",
+          "partial": "能描述用途但缺少生命周期或错误语义。",
+          "weak": "只复述名词或把 Mini DSH 当成官方实现。"
+        },
+        "commonMistakes": [
+          "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。",
+          "忽略 0.1.0-rc.5 是 developer preview。"
+        ],
+        "followUps": [
+          "崩溃发生在 tool call 已记录但 result 未记录时怎么办？",
+          "Mini DSH 对这一点做了哪些教学简化？"
+        ],
+        "evidence": [
+          {
+            "tier": "A",
+            "label": "官方 Agent inbox contract",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/core/agent/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Session fork API",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "packages/core/session/README.md",
+            "verifiedAt": "2026-08-14"
+          },
+          {
+            "tier": "A",
+            "label": "官方 Session recovery 说明",
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+            "commit": "47f943859bef60e4160492346772ded9b24f765a",
+            "path": "docs/subsystems/session.md",
+            "verifiedAt": "2026-08-14"
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "s07-c01",
+      "statement": "Steering 在当前 turn 的安全边界生效，follow-up 留给下一 turn；resume 重建同一分支，fork 复制不可变前缀。",
+      "kind": "course-mapping",
+      "boundary": "这是课程对锁定源码的教学映射。",
+      "evidence": [
+        {
+          "tier": "A",
+          "label": "官方 Agent inbox contract",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/agent/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Session fork API",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/session/README.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "packages/core/session/README.md",
+          "verifiedAt": "2026-08-14"
+        },
+        {
+          "tier": "A",
+          "label": "官方 Session recovery 说明",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/subsystems/session.md",
+          "commit": "47f943859bef60e4160492346772ded9b24f765a",
+          "path": "docs/subsystems/session.md",
+          "verifiedAt": "2026-08-14"
+        }
+      ]
+    }
+  ]
+}
