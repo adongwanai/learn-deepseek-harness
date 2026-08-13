@@ -1,5 +1,10 @@
 # Learn DeepSeek Harness
 
+[在线中文课程](https://adongwanai.github.io/learn-deepseek-harness/) ·
+[逐章实验](lessons/README.md) ·
+[源码白皮书](docs/whitepaper/deepseek-harness-whitepaper.zh-CN.md) ·
+[官方 Workbench](apps/workbench/README.md)
+
 面向中文社区的 DeepSeek Harness 可运行源码课程：用 12 个高密度章节从零实现
 Mini DSH，再把这些机制映射回锁定版本的官方 DeepSeek Harness。
 

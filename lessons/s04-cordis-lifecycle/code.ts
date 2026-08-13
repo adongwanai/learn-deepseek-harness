@@ -1,5 +1,7 @@
 export * from '../s03-tools-adapter/code.js'
 
+import { pathToFileURL } from 'node:url'
+
 export class Context {
   private readonly services = new Map<string, unknown>()
 
@@ -39,3 +41,22 @@ export async function use(context: Context, plugin: Plugin): Promise<Scope> {
   await plugin.apply(context, scope)
   return scope
 }
+
+export async function demo() {
+  const context = new Context()
+  const lifecycle: string[] = []
+  const scope = await use(context, {
+    apply(ctx, owner) {
+      lifecycle.push('plugin:loaded')
+      owner.add(ctx.provide('format', (value: string) => value.toUpperCase()))
+      owner.add(() => { lifecycle.push('plugin:disposed') })
+    },
+  })
+  const output = context.get<(value: string) => string>('format')('harness')
+  await scope.dispose()
+  let afterDispose = 'available'
+  try { context.get('format') } catch { afterDispose = 'service unavailable' }
+  return { output, lifecycle, afterDispose }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await demo(), null, 2))

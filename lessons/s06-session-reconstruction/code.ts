@@ -1,5 +1,8 @@
 export * from '../s05-turn-step-waterfall/code.js'
 
+import { pathToFileURL } from 'node:url'
+import { runTurn } from '../s05-turn-step-waterfall/code.js'
+
 export interface Event<T = unknown> { seq: number; type: string; data: T }
 
 export class Log {
@@ -42,3 +45,25 @@ export class Log {
     return fork
   }
 }
+
+export async function runLogged(prompt: string): Promise<Log> {
+  const { messages } = await runTurn(prompt)
+  const log = new Log()
+  log.append('turn/start', { turn: 1 })
+  log.append('message', messages[0])
+  log.append('step/start', { turn: 1, step: 1 })
+  for (const message of messages.slice(1, 3)) log.append('message', message)
+  log.append('step/end', { turn: 1, step: 1 })
+  log.append('step/start', { turn: 1, step: 2 })
+  log.append('message', messages[3])
+  log.append('step/end', { turn: 1, step: 2 })
+  log.append('turn/end', { turn: 1, reason: 'completed' })
+  return log
+}
+
+export async function demo() {
+  const log = await runLogged('记录这次运行')
+  return { eventTypes: log.events.map((event) => event.type), requestRoles: log.request().map((message) => message.role) }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await demo(), null, 2))

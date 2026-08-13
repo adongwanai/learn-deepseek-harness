@@ -401,6 +401,20 @@ select:focus-visible,
   font-size: 10.5px;
 }
 
+.sidebar-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.sidebar-footer a:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .sidebar-footer span:first-child {
   display: inline-flex;
   align-items: center;
@@ -1870,7 +1884,7 @@ select:focus-visible,
     display: none;
   }
 
-  .version-bar a:last-child,
+  .version-bar a:nth-last-child(-n + 2),
   .version-spacer {
     display: none;
   }

@@ -1,4 +1,4 @@
-import { ArrowSquareOut, GitCommit, SealCheck, Warning } from '@phosphor-icons/react'
+import { ArrowSquareOut, GithubLogo, GitCommit, SealCheck, Warning } from '@phosphor-icons/react'
 import type { VersionData } from '../types'
 
 interface VersionBarProps {
@@ -30,6 +30,11 @@ export function VersionBar({ version }: VersionBarProps) {
       <span className="version-divider" aria-hidden="true" />
       <span className="verified-at">核验于 {version.verifiedAt}</span>
       <span className="version-spacer" />
+      <a href="https://github.com/adongwanai/learn-deepseek-harness" target="_blank" rel="noreferrer">
+        <GithubLogo aria-hidden="true" size={14} />
+        获取课程源码
+        <ArrowSquareOut aria-hidden="true" size={14} />
+      </a>
       <a href={version.benchmark.repository} target="_blank" rel="noreferrer">
         对标 learn-claude-code
         <ArrowSquareOut aria-hidden="true" size={14} />

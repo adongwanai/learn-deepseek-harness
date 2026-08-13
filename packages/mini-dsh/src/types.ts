@@ -44,8 +44,15 @@ export interface ModelResponse {
   finishReason: 'stop' | 'tool-calls' | 'max-tokens'
 }
 
+export type ModelStreamEvent =
+  | { type: 'text-delta'; text: string }
+  | { type: 'tool-call'; call: ToolCallBlock }
+  | { type: 'finish'; reason: ModelResponse['finishReason'] }
+
+export type ModelOutput = ModelResponse | AsyncIterable<ModelStreamEvent>
+
 export interface LlmAdapter {
-  generate(request: ModelRequest): Promise<ModelResponse>
+  generate(request: ModelRequest): Promise<ModelOutput>
 }
 
 export interface ToolContext {

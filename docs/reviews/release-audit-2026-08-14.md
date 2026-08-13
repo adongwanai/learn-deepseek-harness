@@ -11,7 +11,7 @@
 | Workbench 与安全 | SDK 错误语义、锁定快照、进程清理、凭据传递 | 通过；四个官方入口共用 commit/version 验证，真实 keyless SDK/plugin smoke 通过 |
 | 教学内容 | 12 章累计链、误区/纠正、S12 所有权与毕业路径 | 通过；11 章误区已拆成独立的“错误说法 / 正确理解”并加入内容门禁 |
 | Web 与视觉 | 390/1440 视口、空页面、长代码、白皮书导航、版本警告 | 通过；72 个路由状态无页面级溢出或空视图 |
-| 自动化质量 | 单测、类型、构建、浏览器、基础无障碍 | 通过；命令见下方 |
+| 自动化质量 | 单测、类型、构建、链接、浏览器、截图、减少动态效果、基础无障碍 | 通过；命令见下方 |
 
 ## 本轮阻断项与处理
 
@@ -28,12 +28,22 @@
 9. SDK 原先只输出 `finalResponse`，官方 `turn/end { error }` 可能被误判为空回答成功。现保留官方错误码、脱敏输出并以非零状态退出；无凭据实测为 `MISSING_CREDENTIAL` / exit 1。
 10. Web/Headless 原先只检查 CLI 文件是否存在。现 Web、Headless、SDK 与插件验证共同核对 repository、commit、root/CLI package version 与真实构建入口。
 11. 非 TTY 输入不再写入交互提示符，课程 CLI 可稳定消费管道中的多行 prompt。
+12. S11 原先只把前章导出串起来，单次 Agent Run 会绕过部分机制。现以一次确定性
+    集成毕业运行真实经过 Plugin/Scope、Waterfall、Session/Inbox、Compaction、
+    Tool Pipeline、Permission/Sandbox、Subagent、Workflow 与 Goal。
+13. Provider streaming 原先容许结束后事件、重复结束和 tool call/finish reason 冲突。
+    现统一 fail closed，并加入协议边界测试。
+14. S01 与课程总入口原先不在生成器完整所有权下，S12 还把官方插件误写为可直接运行。
+    现生成器负责全部课程 README，门禁校验 12 章拓扑，S12 明确由官方 Loader 加载。
+15. R10 原先缺少真实链接请求、reduced-motion 断言和版本化截图。现 CI/Pages 检查
+    55 个唯一 URL，Playwright 验证减少动态效果并保存桌面/移动截图基线。
 
 ## 可重复验证
 
 ```bash
 pnpm content:check
 pnpm repository:check
+pnpm links:check
 pnpm typecheck
 pnpm test
 pnpm build
@@ -44,8 +54,8 @@ pnpm workbench:sdk-smoke
 pnpm workbench:plugin-smoke
 ```
 
-最近结果：Vitest 14 files / 41 tests；Workbench 20 tests；Playwright 双视口 9 passed、
-1 skipped；官方 SDK `initialize -> close`；官方 Cordis 插件 `loaded -> disposed`；
+最近结果：Vitest 15 files / 58 tests；Workbench 20 tests；Playwright 双视口 17 passed、
+1 skipped，并扫描 12 章 × 6 个视图；55 个唯一证据与课程 URL 可达；官方 SDK `initialize -> close`；官方 Cordis 插件 `loaded -> disposed`；
 官方 Web 在 `curl --noproxy '*'` 下 HTTP 200 且含完整插件 manifest。普通
 `curl localhost` 在部分本机代理环境可返回 502，这是代理截获而非 Workbench 故障。
 
@@ -54,5 +64,11 @@ pnpm workbench:plugin-smoke
 - 课程不证明未来 DSH 版本兼容，也不从 Cordis 论文推导当前安全或性能结论。
 - Workbench 不读取或保存模型凭据；模型调用的错误与能力以官方 runtime 为准。
 - 浏览器 axe 基线暂不阻断颜色对比规则；视觉审查另行覆盖明暗主题和焦点可见性。
-- 主 Web bundle 约 541 KB，构建仅警告；后续可继续按视图拆包。
-- GPT Image 2 概念封面必须完成 Baoyu 确认、生成和视觉复核后才计入交付。
+- 主 Web bundle 约 616 KB，构建仅警告；后续可继续按视图拆包。
+- GPT Image 2 概念封面是独立发布项，必须完成 Baoyu 参数确认、生成和视觉复核后才计入交付。
+
+## 发布状态
+
+本地待发布工作树已经通过上述门禁。审查时公开 Pages 仍加载上一版 bundle，因此只有在
+本次变更提交、推送、GitHub Actions 与 Pages 部署成功，并完成线上源码入口、S01 Code
+和 S12 Workbench 命令复验后，才可宣称公开交付完成。

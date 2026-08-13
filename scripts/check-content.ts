@@ -34,8 +34,20 @@ const chapters = course.parts.flatMap((part) => part.chapters)
 const errors: string[] = []
 const ids = new Set<string>()
 const slugs = new Set<string>()
+const validEvidenceTiers = new Set(['A', 'B', 'C', 'D', 'E'])
+const lockedCommit = '47f943859bef60e4160492346772ded9b24f765a'
 
 if (chapters.length !== 12) errors.push(`expected 12 chapters, found ${chapters.length}`)
+
+const lessonIndex = await readFile(resolve(root, 'lessons/README.md'), 'utf8')
+for (const chapter of chapters) {
+  if (!chapter.lesson || !lessonIndex.includes(`| ${chapter.id.toUpperCase()} |`) || !lessonIndex.includes(`](./${chapter.lesson}/README.md)`)) {
+    errors.push(`${chapter.id}: lessons index must match course title and lesson topology`)
+  }
+}
+for (const phrase of ['面向中文开发者', '## 环境准备', '## 固定学习动作', '## 12 章路线', '不需要 API Key']) {
+  if (!lessonIndex.includes(phrase)) errors.push(`lessons index missing Chinese course contract: ${phrase}`)
+}
 
 const chapterDirectories = (await readdir(resolve(root, 'content/chapters'), { withFileTypes: true }))
   .filter((entry) => entry.isDirectory())
@@ -80,6 +92,20 @@ for (const [index, chapter] of chapters.entries()) {
   for (const raw of sources) {
     const source = record(raw)
     if (!source?.url || !source?.tier || !source?.label) errors.push(`${chapter.id}: incomplete official evidence source`)
+    if (!validEvidenceTiers.has(String(source?.tier))) errors.push(`${chapter.id}: invalid evidence tier ${String(source?.tier)}`)
+    const isDshSource = typeof source?.url === 'string' && source.url.includes('deepseek-ai/deepseek-harness')
+    if (source?.tier === 'A' && isDshSource && source?.commit !== lockedCommit) errors.push(`${chapter.id}: DSH tier A evidence must pin the official commit`)
+    if (source?.tier === 'A' && isDshSource && typeof source?.url === 'string' && !source.url.includes(lockedCommit)) {
+      errors.push(`${chapter.id}: tier A evidence URL must include the official commit`)
+    }
+  }
+
+  const claims = Array.isArray(content.claims) ? content.claims : []
+  for (const raw of claims) {
+    const claim = record(raw)
+    if (!claim?.id || !claim?.statement || !Array.isArray(claim?.evidence) || claim.evidence.length === 0) {
+      errors.push(`${chapter.id}: claim must have id, statement, and evidence`)
+    }
   }
 
   const interview = record(content.interview)
@@ -105,7 +131,7 @@ for (const [index, chapter] of chapters.entries()) {
     }
   }
 
-  if (chapter.artifact === 'runnable' || chapter.artifact === 'capstone') {
+  if (chapter.artifact === 'comparison' || chapter.artifact === 'runnable' || chapter.artifact === 'capstone') {
     if (!chapter.lesson) {
       errors.push(`${chapter.id}: missing lesson binding`)
       continue
@@ -127,12 +153,22 @@ for (const [index, chapter] of chapters.entries()) {
     if (JSON.stringify(content).includes('完整源码见') || JSON.stringify(content).includes('该契约尚未显式建模')) {
       errors.push(`${chapter.id}: placeholder course content is forbidden`)
     }
-    if (chapter.id !== 's02' && chapter.id !== 's12') {
+    if (chapter.id !== 's01' && chapter.id !== 's02' && chapter.id !== 's12') {
       const numeric = Number(chapter.id.slice(1))
       const previousId = `s${String(numeric - 1).padStart(2, '0')}`
       const source = await readFile(resolve(root, expectedFilename), 'utf8')
       if (!source.includes(`../${previousId}-`)) errors.push(`${chapter.id}: lesson must import/export the previous cumulative chapter`)
       if (source.includes('packages/mini-dsh')) errors.push(`${chapter.id}: lesson must not import the final integrated mini-dsh package`)
+    }
+  }
+  if (chapter.lesson) {
+    const lessonDir = resolve(root, 'lessons', chapter.lesson)
+    for (const file of ['README.md', 'code.ts', 'code.test.ts']) {
+      if (!(await exists(resolve(lessonDir, file)))) errors.push(`${chapter.id}: missing lesson artifact ${chapter.lesson}/${file}`)
+    }
+    const readme = await readFile(resolve(lessonDir, 'README.md'), 'utf8')
+    for (const heading of ['## 工程问题', '## 本章新增', '## 运行', '## 预期观察', '## 动手练习', '## 实现边界', '## 继续学习']) {
+      if (!readme.includes(heading)) errors.push(`${chapter.id}: lesson README missing ${heading}`)
     }
   }
 }

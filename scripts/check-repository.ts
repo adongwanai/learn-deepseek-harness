@@ -63,6 +63,10 @@ const bank = JSON.parse(await readFile(resolve(root, 'content/interview-comparis
   questions: Array<Record<string, unknown>>
 }
 const chapterFiles = course.parts.flatMap((part) => part.chapters.map((chapter) => resolve(root, 'content/chapters', chapter.id, 'chapter.json')))
+const generatedReadmes = course.parts.flatMap((part) => part.chapters.flatMap((chapter) => {
+  const lesson = record(chapter)?.lesson
+  return typeof lesson === 'string' ? [resolve(root, 'lessons', lesson, 'README.md')] : []
+}))
 const chapters = await Promise.all(chapterFiles.map(async (path) => JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>))
 const questions = [...bank.questions, ...chapters.flatMap(questionDefinitions)]
 const questionIds = new Set<string>()
@@ -103,13 +107,14 @@ for (const relative of diagrams) {
   }
 }
 
-const before = await digest(chapterFiles)
+const generatedCourseFiles = [...chapterFiles, ...generatedReadmes, resolve(root, 'lessons/README.md')]
+const before = await digest(generatedCourseFiles)
 const generated = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/generate-chapters.ts'], {
   cwd: root, encoding: 'utf8', shell: false,
 })
 if (generated.status !== 0) errors.push(`content generator failed: ${generated.stderr.trim()}`)
-const after = await digest(chapterFiles)
-if (before !== after) errors.push('content generator is not idempotent; generated chapter files drifted')
+const after = await digest(generatedCourseFiles)
+if (before !== after) errors.push('content generator is not idempotent; generated chapter files or lesson README files drifted')
 
 if (errors.length) {
   console.error(errors.map((error) => `ERROR ${error}`).join('\n'))

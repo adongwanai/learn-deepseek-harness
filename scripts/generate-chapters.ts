@@ -13,6 +13,125 @@ const comparisonBank = JSON.parse(await readFile(resolve(root, 'content/intervie
 }
 const lessonById = new Map(course.parts.flatMap((part) => part.chapters).map((chapter) => [chapter.id, chapter.lesson]))
 
+function s01Readme(): string {
+  return `# S01 - Harness、Claude Code、Pi 与 DSH
+
+## 工程问题
+
+功能清单会让三种产品看起来相同，却无法解释它们的运行时所有权、开源边界与适用场景。
+
+**心智模型：** 先用相同维度比较产品契约，再用固定任务集验证，不做脱离证据的总分排名。
+
+## 本章新增
+
+- 用成熟产品入口、核心可审计性、插件平台和终端优先四个轴表达需求。
+- 明确返回选型理由，不把架构特征伪装成性能结论。
+- 信息不足时退回“用固定任务集继续评测”。
+- 对 DeepSeek Harness 与 Pi 使用锁定源码，对 Claude Code 只陈述公开产品契约。
+
+阅读 [code.ts](./code.ts) 和行为契约 [code.test.ts](./code.test.ts)。
+
+## 运行
+
+从仓库根目录执行：
+
+\`\`\`bash
+pnpm exec tsx lessons/s01-compare/code.ts
+pnpm exec vitest run lessons/s01-compare/code.test.ts
+\`\`\`
+
+## 预期观察
+
+- 示例需求会选择 DeepSeek Harness，理由是“可组合的开放运行时”。
+- 既不要求成熟界面，也不要求开放核心时，决策树不会猜答案，而是要求继续实测。
+
+## 动手练习
+
+新增 \`untrustedRepository\` 与 \`needsDesktop\` 两个需求轴，先写失败测试，再定义退出条件。
+通过标准是测试成功，并能解释为什么安全边界与桌面入口不能合成一个分数。
+
+## 实现边界
+
+该决策树只用于暴露比较方法，不代表性能、智能、成本或安全排名。完整证据矩阵见
+[中文源码白皮书](../../docs/whitepaper/deepseek-harness-whitepaper.zh-CN.md)。
+
+- [DeepSeek Harness 锁定源码](https://github.com/deepseek-ai/deepseek-harness/tree/${commit})
+- [Claude Code 官方文档](https://docs.anthropic.com/en/docs/claude-code/overview)
+- [Pi 当前源码](https://github.com/earendil-works/pi)
+
+## 继续学习
+
+[课程总览](../README.md) | [下一章：最小 Agent Loop](../s02-agent-loop/README.md)
+`
+}
+
+function lessonsIndex(): string {
+  const rows = course.parts.flatMap((part) => part.chapters).map((chapter) => {
+    const lesson = chapter.lesson
+    if (!lesson) throw new Error(`${chapter.id}: course.json missing lesson binding`)
+    const builds: Record<string, string> = {
+      s01: 'DSH / Claude Code / Pi 同维度选型器', s02: '最小 Agent Loop 与停止边界',
+      s03: 'Tool Registry 与 DeepSeek Adapter', s04: 'Cordis Plugin、Scope 与 Effect',
+      s05: 'Turn、Step 与 Event Waterfall', s06: 'Session Log 与请求重建',
+      s07: 'Steering、Resume 与 Fork', s08: 'Context 与可审计 Compaction',
+      s09: '工具并发、屏障与取消', s10: 'Permission、路径守卫与 Sandbox 边界',
+      s11: '完整 Mini DSH 集成运行、Subagent、Goal 与 Workflow', s12: '官方 Web / Headless / SDK / Plugin 毕业项目',
+    }
+    return `| ${chapter.id.toUpperCase()} | ${builds[chapter.id]} | [开始](./${lesson}/README.md) |`
+  }).join('\n')
+  return `# 逐章实验：从零构建 Mini DeepSeek Harness
+
+这里是面向中文开发者的仓库内课程入口。每一章都可以独立阅读和运行；S02-S11
+在上一章源码上累计机制，S11 用一次集成运行验收完整 Mini DSH，S12 切换到锁定版本的官方 DeepSeek Harness。
+
+## 环境准备
+
+- Node.js \`^22.19.0\` 或 \`>=24.0.0\`
+- pnpm \`11.19.0\`
+- 所有命令都从仓库根目录执行
+
+只需安装一次：
+
+\`\`\`bash
+pnpm install --frozen-lockfile
+\`\`\`
+
+运行全部课程测试：
+
+\`\`\`bash
+pnpm exec vitest run lessons
+\`\`\`
+
+## 固定学习动作
+
+1. 读本章 README，先说清工程问题和心智模型。
+2. 直接运行 \`code.ts\`，观察确定性 JSON Trace，而不只看测试绿色。
+3. 运行 \`code.test.ts\`，定位一个失败或停止边界。
+4. 先增加失败测试，再改动本章机制使它通过。
+5. 打开锁定 commit 的官方证据，说明课程简化了什么。
+
+S01-S11 不需要 API Key。S12 的 \`sdk-smoke\` 与 \`plugin-smoke\` 也不请求模型；只有
+官方 Web、Headless、CLI 和 SDK 真实任务需要你在本地配置模型凭据。课程不会读取、
+打印或保存凭据。
+
+## 12 章路线
+
+| 章节 | 你会构建什么 | 入口 |
+| --- | --- | --- |
+${rows}
+
+## 深入入口
+
+- [在线中文课程](https://adongwanai.github.io/learn-deepseek-harness/)
+- [中文源码白皮书](../docs/whitepaper/deepseek-harness-whitepaper.zh-CN.md)
+- [证据分级与源码索引](../docs/whitepaper/source-evidence.md)
+- [官方 Workbench 中文文档](../apps/workbench/README.md)
+
+Mini DSH 是教学实现，不是官方 DeepSeek Harness，也不承诺 API 兼容。课程中的官方
+结论固定在 \`0.1.0-rc.5\` / commit \`${commit}\`。
+`
+}
+
 interface ChapterSeed {
   id: string
   slug: string
@@ -27,6 +146,58 @@ interface ChapterSeed {
   interview: string
   shortAnswer: string
   followUp: string
+}
+
+interface LessonGuide {
+  observations: string[]
+  implementationBoundary: string
+}
+
+const lessonGuides: Record<string, LessonGuide> = {
+  s02: {
+    observations: ['直接运行会输出 user -> assistant(tool call) -> tool -> assistant 四条消息。', '把模型改成持续请求工具后，测试会在 maxSteps 边界以 step limit exceeded 停止。'],
+    implementationBoundary: '本章只有确定性模型与 echo 工具；没有真实网络、注册表、持久化或权限系统。',
+  },
+  s03: {
+    observations: ['直接运行会同时显示工具目录、HARNESS 工具结果与聚合后的 DeepSeek 文本。', '删除 finish 事件后，Adapter 会以 provider stream ended without a finish event 失败。'],
+    implementationBoundary: '流事件是教学协议，不覆盖真实 DeepSeek API 的全部字段；这一章只建立 Provider 与 Agent Loop 的隔离边界。',
+  },
+  s04: {
+    observations: ['直接运行会依次显示 plugin:loaded、plugin:disposed，销毁后服务变为不可用。', '重复提供同名服务或在已销毁 Scope 上登记 Effect 会立即失败。'],
+    implementationBoundary: '这是 Cordis 生命周期的教学缩写，不是兼容实现；官方 Cordis 还有 Fiber、事件和更完整的异步清理语义。',
+  },
+  s05: {
+    observations: ['实际 Agent 输入被 Waterfall 改写为“[已校验] 检查实现；请保留证据”。', '重复调用同一个 next 会被拒绝；一次工具续跑产生两个 Step，但仍属于一个 Turn。'],
+    implementationBoundary: '本章实现确定性责任链与事件轨迹，没有完整事件总线、优先级或插件故障隔离。',
+  },
+  s06: {
+    observations: ['直接运行会输出真实累计 loop 写入的事件类型，并重建 user/assistant/tool/assistant 请求。', 'visibleToModel: false 的消息保留在事实日志中，但不会进入下一次模型请求。'],
+    implementationBoundary: 'Log 只存在内存中，没有并发写入、磁盘格式、校验和、快照和版本迁移。',
+  },
+  s07: {
+    observations: ['Steering 会产生 inbox/consume，Follow-up 仍保留在 pending 队列。', '从未结束的 Turn 中间 Fork 会以 stable turn boundary 拒绝。'],
+    implementationBoundary: 'Fork 复制事件前缀，不会回滚文件、子进程、网络请求或其他外部副作用。',
+  },
+  s08: {
+    observations: ['直接运行会显示 replaced 数量、明确摘要和仍逐字保留的最近消息。', 'keepRecent 小于 1 会失败；完整 Session Log 不会被压缩函数删除。'],
+    implementationBoundary: '摘要器只是确定性拼接；生产实现还要处理 token 预算、工具调用配对、摘要失败和敏感信息。',
+  },
+  s09: {
+    observations: ['真实 Agent Loop 会经 ToolRegistry 执行 upper，并回填 HARNESS。', '畸形 JSON 变成 isError 工具结果；AbortSignal 取消继续抛出，不伪装成普通工具错误。'],
+    implementationBoundary: '调度只在进程内运行，没有资源配额、超时、重试和跨进程隔离；并发必须由工具显式选择。',
+  },
+  s10: {
+    observations: ['有 read 权限且 Sandbox Backend 可用时返回“只读结果”。', 'Sandbox Backend 不可用时即使 Policy 允许也会 fail closed；越界路径和外部符号链接同样被拒绝。'],
+    implementationBoundary: '路径守卫不是 OS 沙箱；本章没有限制 subprocess、network、credential、syscall 或 device。',
+  },
+  s11: {
+    observations: ['两个子 Agent 的同一次确定性运行会经过 Plugin/Scope、Waterfall、Session Log、Inbox、Compaction、Tool Pipeline、Permission 与 Sandbox，再由 Workflow 结算 Goal。', 'Sandbox Backend 不可用时工具执行 fail closed，插件 Effect 仍会销毁；任一子任务失败都会阻止 Goal 完成。'],
+    implementationBoundary: 'S11 是 Mini DSH 的集成毕业运行，但子 Agent 仍是进程内 Promise；它没有独立模型上下文、邮箱、分布式调度、资源隔离或真实 OS Sandbox。',
+  },
+  s12: {
+    observations: ['SDK smoke 会在锁定官方 JSON-RPC runtime 上完成 initialize -> close。', '插件 smoke 会经真实 Cordis Loader 观察 loaded -> disposed；缺少模型凭据的真实任务会明确返回 MISSING_CREDENTIAL。'],
+    implementationBoundary: 'Keyless smoke 不发起模型请求；Web、Headless、CLI 与 SDK 真实任务只从本地环境或官方 UI 读取凭据。',
+  },
 }
 
 const seeds: ChapterSeed[] = [
@@ -142,7 +313,7 @@ const seeds: ChapterSeed[] = [
     id: 's11', slug: 'subagent-goal-workflow', title: 'Subagent、Goal 与 Workflow', lesson: 's11-subagent-goal-workflow',
     model: 'Goal 描述长期终止条件，Workflow 编排步骤，Subagent 是有所有权、取消和结算语义的子运行。',
     problem: '把所有复杂任务塞进一个 prompt，会丢失依赖、并行边界、失败归属和完成判断。',
-    mechanisms: ['ControlState 区分 plan/todo/goal/job', 'Job 只允许合法状态转换', 'Subagent id 唯一且每个任务恰好结算一次', 'Workflow 按显式步骤传递值'],
+    mechanisms: ['每个 Subagent 安装 Scope 所有的 Plugin，并由 Waterfall 改写请求', '同一次 Agent Loop 消费 Inbox、写入 Session Log 并压缩下一次模型请求', 'Tool Pipeline 只有通过 Permission 与 Sandbox 门禁后才执行', 'Subagent 结算后 Workflow 才允许 Job 与 Goal 完成'],
     sources: [{ path: 'packages/goal/goal/README.md', label: '官方 Goal' }, { path: 'packages/jobs/jobs/README.md', label: '官方 Jobs' }, { path: 'packages/subagent/subagent/README.md', label: '官方 Subagent' }, { path: 'packages/workflow/workflow/README.md', label: '官方 Workflow' }],
     tradeoff: '结构化控制面提升可观测性，但过度拆分会增加协调成本和上下文复制。',
     misconception: 'Subagent 只是一个普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。',
@@ -189,9 +360,76 @@ function unifiedDiff(previousPath: string | undefined, currentPath: string): str
     .replaceAll(resolve(root, currentPath), currentPath)
 }
 
+function lessonReadme(seed: ChapterSeed, previous?: ChapterSeed, next?: ChapterSeed): string {
+  const guide = lessonGuides[seed.id]
+  if (!guide) throw new Error(`${seed.id}: missing lesson guide`)
+  const sourceLinks = seed.sources.map((source) => `- [${source.label}](${upstream}/${source.path})：课程只提取与本章相关的契约。`).join('\n')
+  const mechanisms = seed.mechanisms.map((item) => `- ${item}`).join('\n')
+  const observations = guide.observations.map((item) => `- ${item}`).join('\n')
+  const directRun = seed.id === 's12'
+    ? `pnpm workbench:doctor\npnpm workbench:prepare\npnpm workbench:sdk-smoke\npnpm workbench:plugin-smoke\n\n# 以下真实任务需要本地模型凭据\npnpm workbench -- --port 3080\npnpm workbench:headless -- "检查当前仓库并总结风险"\npnpm workbench:cli\npnpm workbench:sdk -- "修复测试并说明改动"`
+    : `pnpm exec tsx lessons/${seed.lesson}/code.ts\npnpm exec vitest run lessons/${seed.lesson}/code.test.ts`
+  const exercise = seed.id === 's12'
+    ? '把 `code.ts` 的 marker 扩展成一个真实业务 Effect，保留 disposer，再运行 `pnpm workbench:plugin-smoke`。通过标准是官方 Loader 仍输出 `loaded -> disposed`。'
+    : `先在 [code.test.ts](./code.test.ts) 增加一个失败边界，再只修改 [code.ts](./code.ts) 使测试通过。建议从“${seed.followUp}”开始；通过标准是本章测试和直接运行命令都成功。`
+  const navigation = [
+    previous ? `[上一章：${previous.title}](../${previous.lesson}/README.md)` : '[课程总览](../README.md)',
+    next ? `[下一章：${next.title}](../${next.lesson}/README.md)` : '[官方 Workbench](../../apps/workbench/README.md)',
+  ].join(' | ')
+  const sourceIntroduction = seed.id === 's12'
+    ? '[code.ts](./code.ts) 是真实官方 Cordis 插件源码，需要由 Workbench 的官方 Loader 加载；它不是可直接执行的 Mini DSH 累计实现。本章停止扩展 Mini DSH，切换到锁定官方运行时。本章只增加以下机制：'
+    : `[code.ts](./code.ts) 是可直接运行的累计实现${previous ? `，并继续导出 [上一章源码](../${previous.lesson}/code.ts)` : ''}。本章只增加以下机制：`
+  return `# ${seed.id.toUpperCase()} - ${seed.title}
+
+## 工程问题
+
+${seed.problem}
+
+**心智模型：** ${seed.model}
+
+## 本章新增
+
+${sourceIntroduction}
+
+${mechanisms}
+
+行为契约在 [code.test.ts](./code.test.ts)，修改实现前先阅读失败边界。
+
+## 运行
+
+从仓库根目录执行：
+
+\`\`\`bash
+${directRun}
+\`\`\`
+
+## 预期观察
+
+${observations}
+
+## 动手练习
+
+${exercise}
+
+## 实现边界
+
+${guide.implementationBoundary}
+
+课程实现用于暴露机制，不宣称与官方 API 兼容。下列事实固定到 DeepSeek Harness
+\`0.1.0-rc.5\` / commit \`${commit}\`：
+
+${sourceLinks}
+
+## 继续学习
+
+${navigation}
+`
+}
+
 async function chapter(seed: ChapterSeed, previousLesson?: string) {
   const evidence = sources(seed)
   const misconception = splitMisconception(seed.misconception)
+  const guide = lessonGuides[seed.id]
   const lessonPath = `lessons/${seed.lesson}/code.ts`
   const testPath = `lessons/${seed.lesson}/code.test.ts`
   const [lessonSource, testSource] = await Promise.all([
@@ -213,14 +451,12 @@ async function chapter(seed: ChapterSeed, previousLesson?: string) {
       purpose: `运行本章累计实现：${seed.title}`, filename: lessonPath, language: 'typescript',
       code: lessonSource, testFilename: testPath, testCode: testSource,
       run: seed.id === 's12'
-        ? ['pnpm workbench:prepare', 'pnpm workbench:sdk-smoke', 'pnpm workbench:plugin-smoke']
-        : [`pnpm exec vitest run ${testPath}`],
+        ? ['pnpm workbench:doctor', 'pnpm workbench:prepare', 'pnpm workbench:sdk-smoke', 'pnpm workbench:plugin-smoke', 'pnpm workbench -- --port 3080', 'pnpm workbench:headless -- "检查当前仓库并总结风险"', 'pnpm workbench:cli', 'pnpm workbench:sdk -- "修复测试并说明改动"']
+        : [`pnpm exec tsx ${lessonPath}`, `pnpm exec vitest run ${testPath}`],
       expected: seed.id === 's12'
         ? ['锁定官方源码已准备', '官方 SDK JSON-RPC initialize -> close 通过', '官方 Cordis 插件 loaded -> disposed']
-        : ['本章测试全部通过'],
-      boundary: seed.id === 's12'
-        ? '两项 smoke 均不发起模型请求；Web、Headless、CLI 和 sdk run 才需要用户在本地提供模型凭据。'
-        : '课程使用确定性 fake adapter，不需要模型凭据。',
+        : guide.observations,
+      boundary: guide.implementationBoundary,
     },
     sourceDiff: {
       from: previousLesson ? `lessons/${previousLesson}/code.ts` : '/dev/null', to: lessonPath,
@@ -241,13 +477,20 @@ async function chapter(seed: ChapterSeed, previousLesson?: string) {
       versionWarning: `所有官方事实固定在 ${commit.slice(0, 7)} / 0.1.0-rc.5；developer preview 可能不兼容升级。`,
       evidence,
     },
+    courseResources: seed.id === 's12' ? [{
+      label: 'Workbench 中文运行手册',
+      url: 'https://github.com/adongwanai/learn-deepseek-harness/blob/main/apps/workbench/README.md',
+      note: '包含 Web、Headless、CLI、SDK 的精确命令、凭据边界与故障排查。',
+    }] : undefined,
     tradeoffs: { items: [{ decision: seed.title, judgment: seed.tradeoff }] },
     lab: seed.id === 's12' ? {
       goal: '完成从教学实现到锁定官方 DeepSeek Harness 的毕业验证',
       tasks: [
         '运行 workbench:doctor 与 workbench:prepare，确认锁定 commit',
         '运行 keyless SDK smoke，观察 JSON-RPC initialize 与 close',
-        '分别启动官方 Web、Headless 或交互 CLI；模型调用只使用本地环境凭据',
+        '运行 pnpm workbench -- --port 3080，并在 http://127.0.0.1:3080 打开官方 Web',
+        '运行 pnpm workbench:headless -- "检查当前仓库并总结风险"',
+        '运行 pnpm workbench:cli 或 pnpm workbench:sdk -- "修复测试并说明改动"；模型调用只使用本地环境凭据',
         '运行官方插件 smoke，观察 loaded 与 disposed',
         '把 lessons/s12-official-plugin/code.ts 改成一个真实业务插件并重跑验证',
       ],
@@ -256,7 +499,7 @@ async function chapter(seed: ChapterSeed, previousLesson?: string) {
     } : {
       goal: `改动并验证 ${seed.title} 的一个边界条件`,
       tasks: [`阅读 lessons/${seed.lesson}/code.ts 与测试`, '先增加一个失败路径测试', '只修改本章机制使测试通过', `定位 ${seed.sources[0].path} 中的官方对应概念`],
-      verify: [`npx vitest run lessons/${seed.lesson}`, '能口头说明课程实现与官方实现的差异'],
+      verify: [`pnpm exec tsx lessons/${seed.lesson}/code.ts`, `pnpm exec vitest run lessons/${seed.lesson}/code.test.ts`, '能口头说明课程实现与官方实现的差异'],
       stretch: '把事件输出为 JSONL，并检查 seq 与终止条件。',
     },
     misconceptions: { items: [misconception] },
@@ -274,7 +517,7 @@ async function chapter(seed: ChapterSeed, previousLesson?: string) {
 }
 
 let previousLesson: string | undefined
-for (const configuredSeed of seeds) {
+for (const [index, configuredSeed] of seeds.entries()) {
   const configuredLesson = lessonById.get(configuredSeed.id)
   if (!configuredLesson) throw new Error(`${configuredSeed.id}: course.json missing lesson binding`)
   if (configuredSeed.lesson !== configuredLesson) throw new Error(`${configuredSeed.id}: generator lesson drift (${configuredSeed.lesson} != ${configuredLesson})`)
@@ -282,11 +525,30 @@ for (const configuredSeed of seeds) {
   const directory = resolve(root, 'content/chapters', seed.id)
   await mkdir(directory, { recursive: true })
   await writeFile(resolve(directory, 'chapter.json'), `${JSON.stringify(await chapter(seed, previousLesson), null, 2)}\n`)
+  await writeFile(resolve(root, 'lessons', seed.lesson, 'README.md'), lessonReadme(seed, seeds[index - 1], seeds[index + 1]))
   previousLesson = seed.lesson
 }
 
 const s01Path = resolve(root, 'content/chapters/s01/chapter.json')
 const s01 = JSON.parse(await readFile(s01Path, 'utf8')) as Record<string, unknown>
+const s01Lesson = 'lessons/s01-compare/code.ts'
+const s01Test = 'lessons/s01-compare/code.test.ts'
+const [s01Source, s01TestSource] = await Promise.all([
+  readFile(resolve(root, s01Lesson), 'utf8'),
+  readFile(resolve(root, s01Test), 'utf8'),
+])
+s01.runnableCode = {
+  purpose: '用同一组需求轴生成选型解释，不做脱离任务证据的总分排名。',
+  language: 'typescript', filename: s01Lesson, code: s01Source,
+  testFilename: s01Test, testCode: s01TestSource,
+  run: [`pnpm exec tsx ${s01Lesson}`, `pnpm exec vitest run ${s01Test}`],
+  expected: ['输出 DeepSeek Harness 与“可组合的开放运行时”', '证据不足时退回固定任务集评测'],
+  boundary: '这是教学决策树，不是性能排名；真实选型还需固定任务集、威胁模型、成本、延迟与维护能力。',
+}
+s01.sourceDiff = {
+  from: '/dev/null', to: s01Lesson, patch: unifiedDiff(undefined, s01Lesson),
+  note: 'S01 从可运行的同维度选型器开始，S02 再进入 Agent Loop。',
+}
 const evidence = ((s01.officialEvidence as { evidence?: unknown[] })?.evidence ?? []).slice(0, 2)
 const priorInterview = s01.interview as { questionIds?: string[] } | undefined
 s01.interview = {
@@ -303,5 +565,7 @@ s01.interview = {
   }],
 }
 await writeFile(s01Path, `${JSON.stringify(s01, null, 2)}\n`)
+await writeFile(resolve(root, 'lessons/s01-compare/README.md'), s01Readme())
+await writeFile(resolve(root, 'lessons/README.md'), lessonsIndex())
 
-console.log(`Generated ${seeds.length} V1 chapter fixtures and normalized s01 interview card`)
+console.log(`Generated ${seeds.length} V1 chapter fixtures, all lesson guides, and the course index`)

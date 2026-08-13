@@ -1,5 +1,6 @@
 export * from '../s06-session-reconstruction/code.js'
 
+import { pathToFileURL } from 'node:url'
 import { Log } from '../s06-session-reconstruction/code.js'
 
 export interface InboxItem { kind: 'steer' | 'follow-up'; text: string }
@@ -35,3 +36,14 @@ export function buildSteeredSession(): { session: Log; fork: Log; pending: strin
   session.append('turn/end', { turn: 1, reason: 'steered' })
   return { session, fork: session.fork(), pending: inbox.pending().map((item) => item.text) }
 }
+
+export function demo() {
+  const { session, fork, pending } = buildSteeredSession()
+  return {
+    sessionEvents: session.events.map((event) => event.type),
+    forkEvents: fork.events.map((event) => event.type),
+    pending,
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(demo(), null, 2))

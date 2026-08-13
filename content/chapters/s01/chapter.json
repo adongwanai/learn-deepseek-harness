@@ -204,59 +204,27 @@
     ]
   },
   "runnableCode": {
-    "purpose": "用同一份需求生成选型解释，强制经过 product/source/control 三个轴，而不是做总分排名。",
+    "purpose": "用同一组需求轴生成选型解释，不做脱离任务证据的总分排名。",
     "language": "typescript",
-    "filename": "choose-harness.ts",
-    "code": [
-      "type Need = { matureSurfaces: boolean; inspectCore: boolean; pluginPlatform: boolean; terminalFirst: boolean }",
-      "",
-      "export function choose(n: Need) {",
-      "  if (n.matureSurfaces && !n.inspectCore) return { choice: 'Claude Code', why: 'product maturity' }",
-      "  if (n.terminalFirst && n.inspectCore && !n.pluginPlatform) return { choice: 'Pi', why: 'small open core' }",
-      "  if (n.pluginPlatform && n.inspectCore) return { choice: 'DeepSeek Harness', why: 'composable open runtime' }",
-      "  return { choice: 'evaluate with a task set', why: 'architecture alone cannot decide' }",
-      "}",
-      "",
-      "console.log(choose({ matureSurfaces: false, inspectCore: true, pluginPlatform: true, terminalFirst: false }))"
-    ],
+    "filename": "lessons/s01-compare/code.ts",
+    "code": "import { pathToFileURL } from 'node:url'\n\nexport type Need = {\n  matureSurfaces: boolean\n  inspectCore: boolean\n  pluginPlatform: boolean\n  terminalFirst: boolean\n}\n\nexport interface Choice {\n  choice: 'Claude Code' | 'Pi' | 'DeepSeek Harness' | '用固定任务集继续评测'\n  why: string\n}\n\nexport function choose(need: Need): Choice {\n  if (need.matureSurfaces && !need.inspectCore) return { choice: 'Claude Code', why: '成熟的产品入口' }\n  if (need.terminalFirst && need.inspectCore && !need.pluginPlatform) return { choice: 'Pi', why: '小型开放核心' }\n  if (need.pluginPlatform && need.inspectCore) return { choice: 'DeepSeek Harness', why: '可组合的开放运行时' }\n  return { choice: '用固定任务集继续评测', why: '架构特征不能代替实测' }\n}\n\nexport function demo(): Choice {\n  return choose({ matureSurfaces: false, inspectCore: true, pluginPlatform: true, terminalFirst: false })\n}\n\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(demo(), null, 2))\n",
+    "testFilename": "lessons/s01-compare/code.test.ts",
+    "testCode": "import { describe, expect, it } from 'vitest'\nimport { choose, demo } from './code.js'\n\ndescribe('同一组选型维度', () => {\n  it('按需求返回路线，而不是给产品做总分排名', () => {\n    expect(demo()).toEqual({ choice: 'DeepSeek Harness', why: '可组合的开放运行时' })\n    expect(choose({ matureSurfaces: true, inspectCore: false, pluginPlatform: false, terminalFirst: false }).choice).toBe('Claude Code')\n    expect(choose({ matureSurfaces: false, inspectCore: true, pluginPlatform: false, terminalFirst: true }).choice).toBe('Pi')\n  })\n\n  it('证据不足时要求用固定任务集继续评测', () => {\n    expect(choose({ matureSurfaces: false, inspectCore: false, pluginPlatform: false, terminalFirst: false }).choice)\n      .toBe('用固定任务集继续评测')\n  })\n})\n",
     "run": [
-      "npx tsx choose-harness.ts"
+      "pnpm exec tsx lessons/s01-compare/code.ts",
+      "pnpm exec vitest run lessons/s01-compare/code.test.ts"
     ],
     "expected": [
-      "{ choice: 'DeepSeek Harness', why: 'composable open runtime' }"
+      "输出 DeepSeek Harness 与“可组合的开放运行时”",
+      "证据不足时退回固定任务集评测"
     ],
-    "warning": "这只是课程决策树。真实选型必须增加固定任务集、安全威胁模型、成本、延迟、人工审批成本和维护能力。",
-    "claimIds": [
-      "s01-c19"
-    ]
+    "boundary": "这是教学决策树，不是性能排名；真实选型还需固定任务集、威胁模型、成本、延迟与维护能力。"
   },
   "sourceDiff": {
-    "from": "功能清单：三者都能读文件、跑 Bash、用子 Agent",
-    "to": "契约对比：谁拥有运行时边界，什么是公开事实，什么只能视为产品行为",
-    "changes": [
-      {
-        "before": "Claude Code 是闭源的",
-        "after": "它有公开仓库和公开 plugin/SDK 契约，但公开仓库不是 MIT 的完整核心源码。"
-      },
-      {
-        "before": "Pi 没有安全能力",
-        "after": "Pi 默认不内置限权系统，官方给出 extension 与外部容器/沙箱模式；必须按部署配置评估。"
-      },
-      {
-        "before": "DSH 沙箱了一切",
-        "after": "DSH 锁定版的内置 sandbox 明确以文件效应为词汇边界，其他隔离需替换执行世界或额外机制。"
-      },
-      {
-        "before": "三者的 turn/fork/plugin 可以直接横向对应",
-        "after": "比较可观测事件、生命周期和授权边界，不用名词相同代替语义证据。"
-      }
-    ],
-    "claimIds": [
-      "s01-c04",
-      "s01-c05",
-      "s01-c13",
-      "s01-c15"
-    ]
+    "from": "/dev/null",
+    "to": "lessons/s01-compare/code.ts",
+    "patch": "diff --git a/lessons/s01-compare/code.ts b/lessons/s01-compare/code.ts\nnew file mode 100644\nindex 0000000..5c265f8\n--- /dev/null\n+++ b/lessons/s01-compare/code.ts\n@@ -0,0 +1,26 @@\n+import { pathToFileURL } from 'node:url'\n+\n+export type Need = {\n+  matureSurfaces: boolean\n+  inspectCore: boolean\n+  pluginPlatform: boolean\n+  terminalFirst: boolean\n+}\n+\n+export interface Choice {\n+  choice: 'Claude Code' | 'Pi' | 'DeepSeek Harness' | '用固定任务集继续评测'\n+  why: string\n+}\n+\n+export function choose(need: Need): Choice {\n+  if (need.matureSurfaces && !need.inspectCore) return { choice: 'Claude Code', why: '成熟的产品入口' }\n+  if (need.terminalFirst && need.inspectCore && !need.pluginPlatform) return { choice: 'Pi', why: '小型开放核心' }\n+  if (need.pluginPlatform && need.inspectCore) return { choice: 'DeepSeek Harness', why: '可组合的开放运行时' }\n+  return { choice: '用固定任务集继续评测', why: '架构特征不能代替实测' }\n+}\n+\n+export function demo(): Choice {\n+  return choose({ matureSurfaces: false, inspectCore: true, pluginPlatform: true, terminalFirst: false })\n+}\n+\n+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(demo(), null, 2))\n",
+    "note": "S01 从可运行的同维度选型器开始，S02 再进入 Agent Loop。"
   },
   "trace": {
     "scenario": "把‘修复这个仓库’交给三者时，你能从公开证据确定什么",

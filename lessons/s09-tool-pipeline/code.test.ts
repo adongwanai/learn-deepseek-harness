@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { executeBatch, runParallelReads, ToolRegistry } from './code.js'
+import { demo, executeBatch, runParallelReads, ToolRegistry } from './code.js'
 
 it('runs explicitly parallel read tools and keeps malformed input inside tool errors', async () => {
   await expect(runParallelReads()).resolves.toEqual(expect.arrayContaining(['read-a', 'read-b']))
@@ -7,6 +7,10 @@ it('runs explicitly parallel read tools and keeps malformed input inside tool er
   tools.register({ name: 'noop', description: 'noop', async execute() { return 'ok' } })
   await expect(tools.execute({ id: 'bad', name: 'noop', arguments: '{' }, new AbortController().signal))
     .resolves.toMatchObject({ isError: true })
+})
+
+it('routes the cumulative agent loop through the structured tool pipeline', async () => {
+  await expect(demo()).resolves.toMatchObject({ calls: ['upper'], toolResult: 'HARNESS' })
 })
 
 it('uses exclusive tools as barriers without serializing the preceding parallel segment', async () => {

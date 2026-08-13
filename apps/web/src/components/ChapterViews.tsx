@@ -63,6 +63,7 @@ function LearnView({ content, chapter }: { content: ChapterContent; chapter: Fla
     {content.learn?.map((section) => <section className="prose-section" key={section.title}><h2>{section.title}</h2><p>{section.body}</p></section>)}
     {structured.map((section) => <section className="prose-section" key={section.title}><h2>{section.title}</h2>{renderText(section.body).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}</section>)}
     {misconceptions.length ? <section className="misconceptions"><h2>常见误区</h2><ul>{misconceptions.map((item) => <li key={item.wrong}><p><strong>错误说法</strong><span>{item.wrong}</span></p><p><strong>正确理解</strong><span>{item.correction}</span></p></li>)}</ul></section> : null}
+    {content.courseResources?.length ? <section className="evidence-list"><h2>课程运行手册</h2>{content.courseResources.map((resource) => <a key={resource.url} href={resource.url} target="_blank" rel="noreferrer"><span><strong>{resource.label}</strong>{resource.note ? <small>{resource.note}</small> : null}</span><ArrowSquareOut size={17} /></a>)}</section> : null}
     {normalizeEvidence(content).length ? <section className="evidence-list"><h2>官方证据</h2>{normalizeEvidence(content).slice(0, 5).map((source) => <a key={`${source.url}-${source.label}`} href={source.url} target="_blank" rel="noreferrer"><span><strong>{source.tier ? `[${source.tier}] ` : ''}{source.label}</strong>{source.path ? <small>{source.path}</small> : source.note ? <small>{source.note}</small> : null}</span><ArrowSquareOut size={17} /></a>)}</section> : null}
   </div>
 }
@@ -89,7 +90,17 @@ function CopyButton({ text }: { text: string }) {
 }
 
 function CodeView({ content, lessonSources }: { content: ChapterContent; lessonSources?: LessonSources }) {
-  const samples = lessonSources ? [lessonSources.implementation, lessonSources.tests] : normalizeCode(content)
+  const generated = normalizeCode(content)[0]
+  const samples = lessonSources ? [
+    {
+      ...lessonSources.implementation,
+      purpose: generated?.purpose ?? lessonSources.implementation.purpose,
+      run: generated?.run,
+      expected: generated?.expected,
+      boundary: generated?.boundary,
+    },
+    lessonSources.tests,
+  ] : normalizeCode(content)
   if (!samples.length) return null
   return <div className="code-list">{samples.map((sample) => <section key={sample.filename}>{sample.purpose ? <p className="view-intro">{sample.purpose}</p> : null}<div className="code-block"><header><code>{sample.filename}</code><CopyButton text={sample.source} /></header><pre><code>{sample.source}</code></pre></div>{sample.run?.length || sample.expected?.length ? <div className="command-grid">{sample.run?.length ? <div><span>运行</span><code>{sample.run.join('\n')}</code></div> : null}{sample.expected?.length ? <div><span>预期</span><code>{sample.expected.join('\n')}</code></div> : null}</div> : null}{sample.boundary ? <p className="boundary-note">边界：{sample.boundary}</p> : null}</section>)}</div>
 }
@@ -103,7 +114,7 @@ function DiffView({ content, sourceDiff }: { content: ChapterContent; sourceDiff
     const patch = diff.changes[0].after
     return <div className="diff-view">{diff.from || diff.to ? <header><span>{diff.from ?? '上一章'}</span><strong>→</strong><span>{diff.to ?? '本章'}</span></header> : null}<section className="code-block diff-block"><header><code>精确 unified diff</code><CopyButton text={patch} /></header><pre><code>{patch}</code></pre></section>{diff.note ? <p className="boundary-note">{diff.note}</p> : null}</div>
   }
-  return <div className="diff-view">{diff.from || diff.to ? <header><span>{diff.from ?? '上一章'}</span><strong>→</strong><span>{diff.to ?? '本章'}</span></header> : null}<ol>{diff.changes.map((change, index) => <li key={index}><div><span>Before</span><code>{change.before || '—'}</code></div><div><span>After</span><code>{change.after}</code></div></li>)}</ol>{diff.note ? <p className="boundary-note">{diff.note}</p> : null}</div>
+  return <div className="diff-view">{diff.from || diff.to ? <header><span>{diff.from ?? '上一章'}</span><strong>→</strong><span>{diff.to ?? '本章'}</span></header> : null}<ol>{diff.changes.map((change, index) => <li key={index}><div><span>Before</span><code>{change.before || '无'}</code></div><div><span>After</span><code>{change.after}</code></div></li>)}</ol>{diff.note ? <p className="boundary-note">{diff.note}</p> : null}</div>
 }
 
 function LabView({ chapter, content }: { chapter: FlatChapter; content: ChapterContent }) {
