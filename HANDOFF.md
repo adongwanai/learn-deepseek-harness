@@ -14,6 +14,7 @@ V1 明确不包含 30 章全集、完整官方重写或原生桌面壳。
 - Repository: `https://github.com/adongwanai/learn-deepseek-harness`
 - Branch: `main`
 - Published site: `https://adongwanai.github.io/learn-deepseek-harness/`
+- Published commit: `531d0b3f6171decfcdaba5584c8ead53392e93ef`
 - Research snapshot: DeepSeek Harness `0.1.0-rc.5`, commit
   `47f943859bef60e4160492346772ded9b24f765a`.
 - Present implementation areas: `apps/web`, `apps/workbench`,
@@ -63,6 +64,6 @@ pnpm workbench:plugin-smoke
 
 ## Next Step
 
-提交并推送当前已验收变更，等待 CI/Pages 后验收公开站点。封面作为独立发布项：
+V1 课程与 Workbench 已发布并完成线上验收。封面作为独立发布项：
 用户确认 `conceptual / dark / digital / none / balanced / 16:9 / zh / no watermark /
 Baoyu Imagine + GPT Image 2` 后，生成概念封面并接入首页与社交元数据，再重跑视觉门禁。

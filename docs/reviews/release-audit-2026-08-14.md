@@ -69,6 +69,7 @@ pnpm workbench:plugin-smoke
 
 ## 发布状态
 
-本地待发布工作树已经通过上述门禁。审查时公开 Pages 仍加载上一版 bundle，因此只有在
-本次变更提交、推送、GitHub Actions 与 Pages 部署成功，并完成线上源码入口、S01 Code
-和 S12 Workbench 命令复验后，才可宣称公开交付完成。
+公开交付已完成。PR #1 合并为 `531d0b3` 后，主分支 CI 与 Pages 部署均成功；公开站点
+加载 `assets/index-COkuyyBd.js`。线上复验确认课程源码入口、
+`lessons/s01-compare/code.ts`、S12 Workbench 中文手册、CLI 与 SDK 命令均存在，
+S12 Code 深链返回 HTTP 200。
