@@ -130,8 +130,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "可回放 session 不等于文件系统也能回滚",
-        "correction": "可回放 session 不等于文件系统也能回滚；外部副作用需要独立补偿。"
+        "wrong": "Session 可以回放，就代表文件系统也能回滚",
+        "correction": "Session 可以回放，就代表文件系统也能回滚；日志回放只重建运行事实，外部副作用仍需独立补偿。"
       }
     ]
   },
@@ -148,7 +148,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "可回放 session 不等于文件系统也能回滚；外部副作用需要独立补偿。",
+          "Session 可以回放，就代表文件系统也能回滚；日志回放只重建运行事实，外部副作用仍需独立补偿。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

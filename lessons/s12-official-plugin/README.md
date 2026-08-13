@@ -5,7 +5,16 @@
 类型，导出官方约定的 `apply(ctx, config)`，并用
 `ctx.effect(() => disposer)` 把资源清理绑定到插件 fiber。
 
-Workbench 的毕业 smoke 不会 mock Cordis。它会：
+先完成 Workbench 的两条 keyless 毕业链：
+
+```bash
+pnpm workbench:prepare
+pnpm workbench:sdk-smoke
+pnpm workbench:plugin-smoke
+```
+
+SDK smoke 从锁定缓存加载官方 TypeScript SDK，启动官方 JSON-RPC runtime，完成
+`initialize -> close`，不提交 prompt。插件 smoke 不会 mock Cordis，它会：
 
 1. 用锁定上游安装的 TypeScript 和 `@deepseek-ai/cordis` 编译 `code.ts`；
 2. 在临时 `DSH_HOME` 创建一个零 bundle profile；
@@ -17,11 +26,17 @@ Workbench 的毕业 smoke 不会 mock Cordis。它会：
 常见模型凭据，所以它证明的是“官方 profile/patch/Loader/Cordis 集成可启动并清理”，
 不是一次模型推理。
 
+有模型凭据后，再分别体验完整产品入口：
+
 ```bash
-npm run workbench:prepare
-node apps/workbench/src/cli.mjs plugin-smoke
-npx vitest run lessons/s12-official-plugin
+pnpm workbench -- --port 3080
+pnpm workbench:headless -- "检查当前仓库"
+pnpm workbench:cli
+pnpm workbench:sdk -- "检查当前仓库"
 ```
+
+Web 与 Headless 是锁定官方 CLI profile。交互 CLI 是课程提供的 SDK 薄前门，每轮
+仍由官方 JSON-RPC coding-agent composition 执行；它不是锁定仓库自带的官方 TUI。
 
 手工接入现有 profile 时，先将插件发布或编译为 profile 可解析的模块，再在该
 profile 的 `cordis.patch.yml` 中插入：

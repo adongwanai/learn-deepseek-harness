@@ -130,8 +130,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。",
-        "correction": "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。"
+        "wrong": "Resume 应重新执行最后一个未完成工具",
+        "correction": "Resume 应重新执行最后一个未完成工具；恢复必须依据事件边界判断，不能盲目重放有副作用的动作。"
       }
     ]
   },
@@ -148,7 +148,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Resume 是恢复运行状态，不是盲目重新执行最后一个有副作用的工具。",
+          "Resume 应重新执行最后一个未完成工具；恢复必须依据事件边界判断，不能盲目重放有副作用的动作。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

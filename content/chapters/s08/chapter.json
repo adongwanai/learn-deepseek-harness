@@ -130,8 +130,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Compaction 不是删除历史",
-        "correction": "Compaction 不是删除历史；它只改变下一次请求的上下文投影。"
+        "wrong": "Compaction 会删除原始历史",
+        "correction": "Compaction 会删除原始历史；它只改变下一次模型请求的上下文投影，事实日志仍应保留。"
       }
     ]
   },
@@ -148,7 +148,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Compaction 不是删除历史；它只改变下一次请求的上下文投影。",
+          "Compaction 会删除原始历史；它只改变下一次模型请求的上下文投影，事实日志仍应保留。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

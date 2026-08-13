@@ -1,4 +1,4 @@
-import { ArrowSquareOut, GitCommit, SealCheck } from '@phosphor-icons/react'
+import { ArrowSquareOut, GitCommit, SealCheck, Warning } from '@phosphor-icons/react'
 import type { VersionData } from '../types'
 
 interface VersionBarProps {
@@ -26,8 +26,9 @@ export function VersionBar({ version }: VersionBarProps) {
         <code>{shortCommit(version.deepseekHarness.commit)}</code>
         <ArrowSquareOut aria-hidden="true" size={14} />
       </a>
+      {version.deepseekHarness.status === 'developer-preview' ? <span className="preview-warning"><Warning aria-hidden="true" size={15} weight="fill" /><span>开发者预览<span className="preview-warning-detail">，接口可能变化</span></span></span> : null}
       <span className="version-divider" aria-hidden="true" />
-      <span>核验于 {version.verifiedAt}</span>
+      <span className="verified-at">核验于 {version.verifiedAt}</span>
       <span className="version-spacer" />
       <a href={version.benchmark.repository} target="_blank" rel="noreferrer">
         对标 learn-claude-code

@@ -35,11 +35,15 @@ pnpm mini-dsh -- run "检查这个仓库并总结结构"
 ```bash
 pnpm workbench:doctor
 pnpm workbench:prepare
+pnpm workbench:sdk-smoke
+pnpm workbench:plugin-smoke
 pnpm workbench -- --port 3080
 ```
 
 `prepare` 只下载并构建锁定提交；`workbench` 不会静默切换到 `latest`。模型凭据由
 官方进程从本地环境或官方 Web UI 读取，本课程启动器不读取、不打印、不保存凭据。
+完成 keyless smoke 后，可按场景使用 `workbench:headless`、`workbench:cli` 或
+`workbench:sdk`。完整命令、凭据边界与故障排查见 Workbench 中文文档。
 
 ## 12 章路线
 
@@ -74,6 +78,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm workbench:doctor
+pnpm workbench:sdk-smoke
 pnpm workbench:plugin-smoke
 ```
 

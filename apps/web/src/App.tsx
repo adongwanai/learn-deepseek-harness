@@ -73,12 +73,12 @@ export default function App() {
   const next = chapters[selectedIndex + 1]
   const percent = completionPercent(completed, chapters.length)
   const matches = useMemo(() => searchCourse(chapters, contentBySlug, interviewBank, query), [query])
-  const whitepaperOpen = window.location.hash === '#/whitepaper'
+  const whitepaperOpen = window.location.hash.startsWith('#/whitepaper')
 
   useEffect(() => {
     function onHashChange() {
       setRoute(readRoute(window.location.hash, chapters[0]?.slug ?? ''))
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      if (!window.location.hash.startsWith('#/whitepaper?section=')) window.scrollTo({ top: 0, behavior: 'instant' })
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -90,8 +90,8 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    document.title = `${chapter.title} | ${course.title}`
-  }, [chapter.title])
+    document.title = whitepaperOpen ? `DeepSeek Harness 源码白皮书 | ${course.title}` : `${chapter.title} | ${course.title}`
+  }, [chapter.title, whitepaperOpen])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -102,7 +102,7 @@ export default function App() {
       }
       if (event.key === 'Escape') setDrawerOpen(false)
       if (event.key === 'Escape') setEvidenceOpen(false)
-      if (event.key.toLocaleLowerCase() === 'e' && !isTypingTarget(event.target)) {
+      if (!whitepaperOpen && event.key.toLocaleLowerCase() === 'e' && !isTypingTarget(event.target)) {
         event.preventDefault()
         setEvidenceOpen((current) => !current)
       }
@@ -114,7 +114,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [chapter.slug, route.view])
+  }, [chapter.slug, route.view, whitepaperOpen])
 
   function navigate(slug: string, view = route.view) {
     window.location.hash = chapterHref(slug, view)
@@ -141,6 +141,7 @@ export default function App() {
         query={query}
         open={drawerOpen}
         courseVersion={version.courseVersion}
+        whitepaperActive={whitepaperOpen}
         onQueryChange={setQuery}
         onClose={() => setDrawerOpen(false)}
         onSelect={(slug, view) => navigate(slug, view ?? route.view)}
@@ -167,9 +168,9 @@ export default function App() {
             <strong>{percent}%</strong>
           </div>
           <div className="header-actions">
-            <button className="evidence-button" type="button" onClick={() => setEvidenceOpen(true)} aria-expanded={evidenceOpen}>
+            {!whitepaperOpen ? <button className="evidence-button" type="button" onClick={() => setEvidenceOpen(true)} aria-expanded={evidenceOpen}>
               <Database size={18} aria-hidden="true" /><span>源码证据</span><kbd>E</kbd>
-            </button>
+            </button> : null}
             <button
               className="icon-button"
               type="button"
@@ -178,14 +179,14 @@ export default function App() {
             >
               {theme === 'light' ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
             </button>
-            <button
+            {!whitepaperOpen ? <button
               className={completed.has(chapter.id) ? 'complete-button complete' : 'complete-button'}
               type="button"
               onClick={toggleComplete}
             >
               {completed.has(chapter.id) ? <CheckCircle size={18} weight="fill" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
               <span>{completed.has(chapter.id) ? '已完成' : '标记完成'}</span>
-            </button>
+            </button> : null}
           </div>
         </header>
 

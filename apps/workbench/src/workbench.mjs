@@ -192,12 +192,14 @@ export async function doctor(options = {}) {
 }
 
 export function usage() {
-  return `Usage: dsh-workbench <prepare|web|headless|sdk|plugin-smoke|doctor> [arguments]
+  return `Usage: dsh-workbench <prepare|web|headless|sdk-smoke|sdk|cli|plugin-smoke|doctor> [arguments]
 
   prepare                      Fetch and build the locked official source
   web [...official args]       Run: dsh web
   headless <task> [...args]    Run: dsh --profile headless <task>
-  sdk                          Show the pinned official TypeScript SDK entry
+  sdk-smoke                    Initialize and close the official SDK without a model request
+  sdk <prompt>                 Run one prompt through the official TypeScript SDK
+  cli                          Start an interactive official SDK Coding CLI (/exit to close)
   plugin-smoke                 Compile and load the S12 plugin in a keyless official profile
   doctor                       Check local prerequisites without reading credentials`
 }
@@ -215,11 +217,27 @@ export async function main(argv, options = {}) {
     if (!(await doctor({ ...options, logger }))) hostProcess.exitCode = 1
     return
   }
-  if (mode === 'sdk') {
-    logger.log(`Official TypeScript SDK: ${DSH_SDK_PACKAGE}`)
-    logger.log('Import DeepSeekHarness or HarnessClient from @deepseek-ai/dsh-sdk-client; provide an explicit JSON-RPC runtime command and cordis.yml.')
-    logger.log(`SDK source is built from ${join(options.checkoutRoot ?? defaultCheckoutRoot(options.env), 'packages')}.`)
-    logger.log('See apps/workbench/src/sdk-example.mjs for a lifecycle-safe template. It does not invoke a model when imported.')
+  if (mode === 'sdk-smoke' || mode === 'sdk' || mode === 'cli') {
+    try {
+      const { runOfficialSdkCli, runOfficialSdkSmoke, runWithOfficialSdk } = options.sdkRunners ?? await import('./sdk-example.mjs')
+      if (mode === 'sdk-smoke') {
+        const paths = await runOfficialSdkSmoke(options)
+        logger.log(`PASS  official SDK initialized and closed without a model request (${DSH_COMMIT.slice(0, 7)})`)
+        logger.log(`INFO  runtime: ${paths.runtimeBin}`)
+        return
+      }
+      if (mode === 'sdk') {
+        const prompt = forwarded.join(' ').trim()
+        if (prompt === '') throw new TypeError('sdk requires a non-empty prompt')
+        const result = await runWithOfficialSdk({ ...options, prompt })
+        logger.log(result.finalResponse)
+        return
+      }
+      await runOfficialSdkCli(options)
+    } catch (error) {
+      logger.error(sanitizeText(error instanceof Error ? error.message : error))
+      hostProcess.exitCode = 1
+    }
     return
   }
   if (mode === 'plugin-smoke') {

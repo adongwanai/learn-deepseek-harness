@@ -138,8 +138,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Subagent 不是普通 Promise",
-        "correction": "Subagent 不是普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。"
+        "wrong": "Subagent 只是一个普通 Promise",
+        "correction": "Subagent 只是一个普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。"
       }
     ]
   },
@@ -156,7 +156,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Subagent 不是普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。",
+          "Subagent 只是一个普通 Promise；它还需要身份、生命周期、取消、结果归属和资源边界。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

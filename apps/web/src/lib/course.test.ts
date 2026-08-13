@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completionPercent, createUnifiedDiff, flattenChapters, lessonSourcesFor, matchChapters, normalizeInterview, readRoute } from './course'
+import { completionPercent, createUnifiedDiff, flattenChapters, headingId, lessonSourcesFor, markdownHeadings, matchChapters, normalizeInterview, normalizeTrace, readRoute } from './course'
 import type { ChapterContent, CourseData, InterviewQuestion } from '../types'
 
 const course: CourseData = {
@@ -62,5 +62,20 @@ describe('course helpers', () => {
     const questions = normalizeInterview(content, bank)
     expect(questions.map((question) => question.id)).toEqual(['chapter-q01', 'cmp-q01', 'cmp-q02'])
     expect(questions[2]?.followUps).toEqual(['继续追问'])
+  })
+
+  it('normalizes comparison rows used by the S01 trace matrix', () => {
+    const trace = normalizeTrace({ trace: { scenario: '同一任务', rows: [{ stage: '进入任务', deepseekHarness: 'Web', claudeCode: 'CLI', pi: 'TUI', certainty: 'official' }] } })
+    expect(trace.scenario).toBe('同一任务')
+    expect(trace.items).toEqual([])
+    expect(trace.rows).toEqual([{ stage: '进入任务', deepseekHarness: 'Web', claudeCode: 'CLI', pi: 'TUI', certainty: 'official' }])
+  })
+
+  it('generates stable Chinese whitepaper heading anchors', () => {
+    expect(headingId('4. Cordis：Everything is a Plugin')).toBe('4-cordis-everything-is-a-plugin')
+    expect(markdownHeadings('## 摘要\n### 1.1 锁定版本\n#### 忽略')).toEqual([
+      { depth: 2, text: '摘要', id: '摘要' },
+      { depth: 3, text: '1.1 锁定版本', id: '1-1-锁定版本' },
+    ])
   })
 })

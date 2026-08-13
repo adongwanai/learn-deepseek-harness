@@ -20,8 +20,8 @@
   "mechanism": {
     "steps": [
       "Workbench 固定 @deepseek-ai/dsh@0.1.0-rc.5",
-      "Web 与 headless 使用参数数组和 shell:false",
-      "SDK 示例显式管理 JSON-RPC runtime 生命周期",
+      "Web、headless 与交互 CLI 均启动锁定官方运行时",
+      "SDK smoke 真实完成 JSON-RPC initialize 与 close",
       "毕业插件只依赖锁定 commit 的 Cordis 扩展契约"
     ]
   },
@@ -33,12 +33,16 @@
     "testFilename": "lessons/s12-official-plugin/code.test.ts",
     "testCode": "import { readFile, rm } from 'node:fs/promises'\nimport { tmpdir } from 'node:os'\nimport { join } from 'node:path'\nimport { expect, it, vi } from 'vitest'\nimport { apply, assertOfficialVersion, officialRuntime } from './code.js'\n\nit('uses the official ctx.effect acquisition/disposer contract', async () => {\n  const markerPath = join(tmpdir(), `learn-dsh-s12-unit-${process.pid}-${Date.now()}.jsonl`)\n  let disposer: (() => void | Promise<void>) | undefined\n  const effect = vi.fn((acquire: () => () => void) => { disposer = acquire() })\n\n  apply({ effect } as never, { markerPath })\n  expect(effect).toHaveBeenCalledOnce()\n  expect(JSON.parse(await readFile(markerPath, 'utf8'))).toMatchObject({\n    event: 'loaded',\n    upstreamCommit: officialRuntime.commit,\n  })\n\n  await disposer?.()\n  const events = (await readFile(markerPath, 'utf8')).trim().split('\\n').map(line => JSON.parse(line))\n  expect(events.map(event => event.event)).toEqual(['loaded', 'disposed'])\n  await rm(markerPath, { force: true })\n})\n\nit('fails loud on invalid config or version drift', () => {\n  expect(() => apply({ effect: vi.fn() } as never, { markerPath: '' })).toThrow('markerPath')\n  assertOfficialVersion('0.1.0-rc.5')\n  expect(() => assertOfficialVersion('latest')).toThrow('version drift')\n})\n",
     "run": [
-      "pnpm exec vitest run lessons/s12-official-plugin/code.test.ts"
+      "pnpm workbench:prepare",
+      "pnpm workbench:sdk-smoke",
+      "pnpm workbench:plugin-smoke"
     ],
     "expected": [
-      "本章测试全部通过"
+      "锁定官方源码已准备",
+      "官方 SDK JSON-RPC initialize -> close 通过",
+      "官方 Cordis 插件 loaded -> disposed"
     ],
-    "boundary": "课程使用确定性 fake adapter，不需要模型凭据。"
+    "boundary": "两项 smoke 均不发起模型请求；Web、Headless、CLI 和 sdk run 才需要用户在本地提供模型凭据。"
   },
   "sourceDiff": {
     "from": "lessons/s11-subagent-goal-workflow/code.ts",
@@ -57,19 +61,19 @@
       },
       {
         "seq": 2,
-        "owner": "mini-dsh",
+        "owner": "workbench / official-dsh",
         "event": "step/2",
-        "stateChange": "Web 与 headless 使用参数数组和 shell:false"
+        "stateChange": "Web、headless 与交互 CLI 均启动锁定官方运行时"
       },
       {
         "seq": 3,
-        "owner": "mini-dsh",
+        "owner": "workbench / official-dsh",
         "event": "step/3",
-        "stateChange": "SDK 示例显式管理 JSON-RPC runtime 生命周期"
+        "stateChange": "SDK smoke 真实完成 JSON-RPC initialize 与 close"
       },
       {
         "seq": 4,
-        "owner": "mini-dsh",
+        "owner": "workbench / official-dsh",
         "event": "step/4",
         "stateChange": "毕业插件只依赖锁定 commit 的 Cordis 扩展契约"
       }
@@ -114,24 +118,26 @@
     ]
   },
   "lab": {
-    "goal": "改动并验证 Web、Headless、SDK 与官方插件 的一个边界条件",
+    "goal": "完成从教学实现到锁定官方 DeepSeek Harness 的毕业验证",
     "tasks": [
-      "阅读 lessons/s12-official-plugin/code.ts 与测试",
-      "先增加一个失败路径测试",
-      "只修改本章机制使测试通过",
-      "定位 apps/cli/README.md 中的官方对应概念"
+      "运行 workbench:doctor 与 workbench:prepare，确认锁定 commit",
+      "运行 keyless SDK smoke，观察 JSON-RPC initialize 与 close",
+      "分别启动官方 Web、Headless 或交互 CLI；模型调用只使用本地环境凭据",
+      "运行官方插件 smoke，观察 loaded 与 disposed",
+      "把 lessons/s12-official-plugin/code.ts 改成一个真实业务插件并重跑验证"
     ],
     "verify": [
-      "npx vitest run lessons/s12-official-plugin",
-      "能口头说明课程实现与官方实现的差异"
+      "pnpm workbench:sdk-smoke",
+      "pnpm workbench:plugin-smoke",
+      "能指出 Mini DSH、Workbench 与官方 runtime 的所有权边界"
     ],
-    "stretch": "把事件输出为 JSONL，并检查 seq 与终止条件。"
+    "stretch": "使用 workbench:sdk 运行一次真实任务，并检查返回的 session 与最终回答。"
   },
   "misconceptions": {
     "items": [
       {
-        "wrong": "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。",
-        "correction": "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。"
+        "wrong": "Workbench 是 Mini DSH 的换皮",
+        "correction": "Workbench 是 Mini DSH 的换皮；Workbench 实际启动锁定官方源码，课程代码只负责版本、进程和验证边界。"
       }
     ]
   },
@@ -148,7 +154,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Workbench 是官方包的课程启动器，不是官方客户端，也不是 Mini DSH 的换皮。",
+          "Workbench 是 Mini DSH 的换皮；Workbench 实际启动锁定官方源码，课程代码只负责版本、进程和验证边界。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

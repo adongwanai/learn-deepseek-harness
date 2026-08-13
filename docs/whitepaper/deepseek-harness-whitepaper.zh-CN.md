@@ -22,7 +22,7 @@ V1 的最终交付应是“可运行的 Mini DSH 课程 + 可启动官方 DSH �
 | DeepSeek Harness | `0.1.0-rc.5`，commit `47f943859bef60e4160492346772ded9b24f765a`        | 此快照的源码、文档与公开契约                |
 | Pi               | `earendil-works/pi`，commit `6f707eb36064e82af9c1320a7634f4dfad21049b` | 此快照的开源核心与产品文档                  |
 | Claude Code      | 2026-08-13 检索的官方文档                                              | 公开产品能力与契约，不证明未公开内部实现    |
-| Cordis 论文      | _A Programming Paradigm for Spatiotemporal Composability_              | 设计动机，不证明 DSH 当前代码行为或安全效果 |
+| Cordis 论文      | `v8` / `948a07b`，_A Programming Paradigm for Spatiotemporal Composability_ | 设计动机，不证明 DSH 当前代码行为或安全效果 |
 
 DSH 在锁定快照中仍标为 developer preview。[DSH@47f9438：`README.md`](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/README.md) 本文中的“官方行为”均指锁定提交，不暗示未来版本兼容。引用形式为“仓库名@短提交：精确路径”，链接直接固定到对应 commit。
 
@@ -34,7 +34,7 @@ DSH 在锁定快照中仍标为 developer preview。[DSH@47f9438：`README.md`](
 - D：作者或社区解释，只作为背景。
 - E：课程推导或 Mini DSH 设计，必须标注“教学实现”。
 
-用户提供的 PDF 与推文整理属于 D 级材料。本文只保留其中被 A/B 级证据再次支持的结论。尤其不能用论文证明“当前实现不会泄露凭据”，也不能从 Claude Code 的产品文档反推其内部事件总线。
+用户提供的 88 页 PDF 是上述 Cordis 官方预印本，归 C 级；无可验证作者署名的中文整理归 D 级。本文只把 D 级材料用于呈现中文社区的常见问题，其中的技术结论仍需 A/B 级证据支持。本次没有取得身份与内容均可稳定核验的作者推文，因此不建立虚假的“推文证据”条目。尤其不能用论文证明“当前实现不会泄露凭据”，也不能从 Claude Code 的产品文档反推其内部事件总线。
 
 ### 1.3 三个必须分开的层次
 
@@ -157,7 +157,9 @@ Scope 要回答的是“这项注册由谁拥有、对谁可见、何时失效�
 
 Waterfall listener 不调用 `next()` 就会短路后续链；调用时可包裹、修改或替换下游结果。这使 pre-step、request 和 tool pipeline 能被插件协作拦截。[DSH@47f9438：`docs/cordis-api/events.md`](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-api/events.md)
 
-Cordis 论文用于解释这里为什么强调时空可组合性：空间上，不同 scope 组合能力；时间上，fiber/effect 绑定生灭。当前具体状态机、并发清理和事件模式仍应以上述锁定源码为准。
+[Cordis 论文@948a07b](https://github.com/cordiverse/paper/blob/948a07b369c62adb3b12e102458be5c18dfb69b9/paper.pdf)把 temporal composability（时间可组合性）限定为组件移除时恢复运行时追踪的环境修改，把 spatial composability（空间可组合性）描述为声明并响应组件依赖变化；`effect` 与 `coeffect` 在 `Context` 范式中统一管理作用和依赖。它还把 self-evolving agent harness 列为动机案例，并描述 Cordis 的 effect tracking、coeffect resolution、声明式 Loader、配置 reconciliation 和热更新。
+
+这能解释这里为什么强调 scope、fiber、effect 与可卸载组合，但不能把“恢复环境修改”外推成任意文件、网络请求或外部系统副作用都能完全回滚。论文末尾仍把自演化 Harness 列为未来验证方向；当前 DSH 的具体状态机、并发清理、事件顺序和安全效果仍应以上述锁定源码和目标平台实测为准。
 
 ## 5. Agent Loop：Turn、Step 与 Event Waterfall
 
@@ -389,9 +391,9 @@ TypeScript SDK 通过 stdio JSON-RPC 驱动一个完整 DSH 子进程。`DeepSee
 
 ### 11.4 产品边界结论
 
-官方交付同时包含可运行 Web 产品、one-shot coding CLI/headless profile 和 SDK runtime，但本课程的 V1 不是“重写一个完整官方桌面 Agent”。准确说法是：
+锁定官方源码随库交付可运行 Web 产品、one-shot headless profile 和 SDK runtime；它没有内置独立交互 TUI。课程 Workbench 另提供一个官方 SDK 的薄交互 CLI，每轮仍由锁定 JSON-RPC coding-agent composition 执行。官方文档示例提到的外部 `turtle-ui` 仓库当前不可解析，因此不属于本课程的可复现基线。本课程的 V1 也不是“重写一个完整官方桌面 Agent”。准确说法是：
 
-> 我们实现一个教学用 Mini DSH，并提供启动官方 DSH 的 Workbench；原生桌面壳与完整 Coding Agent 产品延期。
+> 我们实现一个教学用 Mini DSH，并提供启动官方 Web、Headless、SDK runtime 和课程 CLI 前门的 Workbench；原生桌面壳与另造完整 Coding Agent 产品延期。
 
 ## 12. DSH、Claude Code 与 Pi
 
@@ -442,7 +444,7 @@ DSH 事实来源见前述锁定路径。Pi 对照锁定于 [Pi@6f707eb：`README
 | S09 | Tool pipeline + scheduler + cancel     | parallel rolling pool 与 exclusive barrier | 并发 trace、取消传播、结果有序               |
 | S10 | Policy + approval + execution boundary | path guard 不是 sandbox                    | 显示拒绝、ask、隔离不可用失败                |
 | S11 | Subagent、Goal、Job、Workflow          | 四个独立生命周期                           | 可委派、可追踪目标/后台工作/编排             |
-| S12 | Web/headless/SDK + 官方插件            | 教学 runtime 与官方 Cordis 分开            | 官方依赖编译、profile/patch、启动 smoke test |
+| S12 | Web/headless/SDK/CLI + 官方插件        | 教学 runtime、课程前门与官方 Cordis 分开   | SDK initialize/close 与插件 lifecycle smoke  |
 
 ### 13.1 每章的固定交付契约
 
@@ -608,7 +610,7 @@ DSH 给 Agent 工程的答案不是“把循环写得更长”，而是建立正
 1. DSH 为 pre-release，session format 当前仍不承诺广泛兼容；升级后应重新锁 commit 并跑证据审计。
 2. Claude Code 官方文档会持续变化，本文只陈述 2026-08-13 可见产品契约，未验证其未公开内部实现。
 3. Pi 已从历史 `badlogic/pi-mono` 路线迁移到 `earendil-works/pi`；比较必须携带仓库身份与 commit。
-4. Cordis 论文与用户提供的二级解读尚未用于证明任何当前安全性或性能结果。
+4. Cordis 论文只用于解释设计动机；其自演化 Harness 仍属未来验证方向，不能证明当前 DSH 的安全性、性能或生产就绪。用户提供的中文二级解读也不独立证明技术行为。
 5. 不同操作系统的 DSH local sandbox runner 与 enforcement 能力不同；部署结论必须在目标平台单独验证。
 6. SDK 的 prompt-to-idle 收集不是 prompt-level causal response；需要强因果结果的应用应在协议扩展前自行保守处理。
 7. Workflow 在锁定版没有 journaling/resume，不适合直接承诺进程崩溃后的编排续跑。

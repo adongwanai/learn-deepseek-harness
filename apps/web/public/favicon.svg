@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DS Harness Lab">
+  <rect width="64" height="64" rx="12" fill="#185c3f"/>
+  <path d="M17 17h12c11 0 18 5 18 15s-7 15-18 15H17V17Zm11 22c6 0 9-2 9-7s-3-7-9-7h-2v14h2Z" fill="#fff"/>
+</svg>

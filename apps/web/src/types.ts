@@ -57,6 +57,14 @@ export interface TraceItem {
   payload?: string
 }
 
+export interface TraceComparisonRow {
+  stage: string
+  deepseekHarness: string
+  claudeCode: string
+  pi: string
+  certainty?: string
+}
+
 export interface CodeSample {
   filename: string
   language?: string

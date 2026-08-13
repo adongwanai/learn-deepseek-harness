@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import {
   DSH_COMMIT,
@@ -11,12 +12,21 @@ import {
   buildOfficialInvocation,
   buildPrepareSteps,
   doctor,
+  main,
   prepare,
   runChild,
   sanitizeText,
 } from '../src/workbench.mjs'
 import { graduationProfileFiles, keylessEnvironment } from '../src/plugin-smoke.mjs'
-import { officialSdkOptions } from '../src/sdk-example.mjs'
+import {
+  createOfficialHarness,
+  keylessSdkEnvironment,
+  officialSdkPaths,
+  officialSdkOptions,
+  runOfficialSdkCli,
+  runOfficialSdkSmoke,
+  runWithOfficialSdk,
+} from '../src/sdk-example.mjs'
 
 test('builds the official web and headless grammar without interpolation', () => {
   const hostile = 'task; echo should-not-run'
@@ -142,18 +152,217 @@ test('graduation profile is patch-loaded, bundle-free, and keyless', () => {
 
 test('SDK example matches the official nested launch contract without starting a runtime', () => {
   const options = officialSdkOptions({
-    launch: { command: 'node', args: ['lib/bin.js', 'cordis.yml'], cwd: '/runtime' },
+    launch: { command: '/node', args: ['/runtime/lib/bin.js', '/runtime/cordis.yml'], cwd: '/runtime' },
     cwd: '/workspace',
     provider: 'deepseek-official',
     model: 'deepseek-v4-flash',
     maxTokens: 49_152,
   })
   assert.deepEqual(options.launch, {
-    command: 'node',
-    args: ['lib/bin.js', 'cordis.yml'],
+    command: '/node',
+    args: ['/runtime/lib/bin.js', '/runtime/cordis.yml'],
     cwd: '/runtime',
   })
   assert.equal(options.cwd, '/workspace')
   assert.equal(options.maxTokens, 49_152)
-  assert.throws(() => officialSdkOptions({ launch: { command: 'node', args: 'cordis.yml' } }), /launch\.args/)
+  assert.throws(() => officialSdkOptions({ launch: { command: '/node', args: 'cordis.yml' } }), /launch\.args/)
+  assert.throws(() => officialSdkOptions({ launch: { command: 'node', args: [] } }), /absolute/)
+})
+
+function fakeSdk(calls, implementation = {}) {
+  return {
+    DeepSeekHarness: class {
+      constructor(options) { calls.options = options }
+      async start() { calls.started = (calls.started ?? 0) + 1; return implementation.start?.() }
+      session(id) {
+        calls.sessionIds ??= []
+        calls.sessionIds.push(id)
+        return { run: prompt => this.run(prompt, { sessionId: id ?? 'official-generated-session' }) }
+      }
+      async run(prompt, options) {
+        calls.prompts ??= []
+        calls.prompts.push(prompt)
+        calls.runOptions ??= []
+        calls.runOptions.push(options)
+        return implementation.run?.(prompt, options) ?? { finalResponse: `answer:${prompt}` }
+      }
+      async close() { calls.closed = (calls.closed ?? 0) + 1; return implementation.close?.() }
+    },
+  }
+}
+
+const fakePaths = {
+  checkoutRoot: '/locked/checkout',
+  sdkEntry: '/locked/checkout/packages/sdk/client/lib/index.js',
+  runtimeBin: '/locked/checkout/packages/examples/jsonrpc-demo/lib/bin.js',
+  configPath: '/locked/checkout/examples/jsonrpc-agent/cordis.yml',
+}
+
+test('loads the locked SDK by absolute file URL and keeps credentials out of argv', async () => {
+  const calls = {}
+  let specifier
+  await createOfficialHarness({
+    cwd: '/workspace',
+    nodePath: '/node',
+    env: { DEEPSEEK_API_KEY: 'secret-only-in-env' },
+    resolvePaths: async () => fakePaths,
+    loadSdk: async (value) => { specifier = value; return fakeSdk(calls) },
+  })
+  assert.equal(specifier, pathToFileURL(fakePaths.sdkEntry).href)
+  assert.deepEqual(calls.options.launch.args, [fakePaths.runtimeBin, fakePaths.configPath])
+  assert.equal(calls.options.launch.cwd, fakePaths.checkoutRoot)
+  assert.equal(calls.options.launch.env.DEEPSEEK_API_KEY, 'secret-only-in-env')
+  assert.equal(calls.options.launch.env.DSH_CORDIS_CONFIG, fakePaths.configPath)
+  assert.equal(calls.options.launch.args.join(' ').includes('secret-only-in-env'), false)
+  assert.equal(calls.options.cwd, '/workspace')
+  await assert.rejects(createOfficialHarness({
+    nodePath: 'node',
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk({}),
+  }), /nodePath must be absolute/)
+})
+
+test('resolves SDK/runtime/config only from a correctly marked official checkout', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'learn-dsh-sdk-paths-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const files = [
+    'packages/sdk/client/lib/index.js',
+    'packages/examples/jsonrpc-demo/lib/bin.js',
+    'examples/jsonrpc-agent/cordis.yml',
+  ]
+  for (const file of files) {
+    mkdirSync(join(root, file, '..'), { recursive: true })
+    writeFileSync(join(root, file), '')
+  }
+  writeFileSync(join(root, 'packages/sdk/client/package.json'), JSON.stringify({ version: '0.1.0-rc.5' }))
+  writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({
+    commit: DSH_COMMIT,
+    version: '0.1.0-rc.5',
+  }))
+  const paths = await officialSdkPaths({ checkoutRoot: root })
+  assert.equal(paths.checkoutRoot, await realpath(root))
+  assert.equal(paths.sdkEntry.endsWith(files[0]), true)
+  assert.equal(paths.runtimeBin.endsWith(files[1]), true)
+  assert.equal(paths.configPath.endsWith(files[2]), true)
+
+  writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({ commit: 'wrong', version: '0.1.0-rc.5' }))
+  await assert.rejects(officialSdkPaths({ checkoutRoot: root }), /not the verified/)
+})
+
+test('sdk-smoke performs initialize and close with a scrubbed environment but never runs a prompt', async () => {
+  const calls = {}
+  const paths = await runOfficialSdkSmoke({
+    cwd: '/workspace',
+    nodePath: '/node',
+    env: { PATH: '/bin', DEEPSEEK_API_KEY: 'must-disappear' },
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk(calls),
+  })
+  assert.deepEqual(paths, fakePaths)
+  assert.equal(calls.started, 1)
+  assert.equal(calls.closed, 1)
+  assert.equal(calls.prompts, undefined)
+  assert.equal(calls.options.launch.env.PATH, '/bin')
+  assert.equal(calls.options.launch.env.DEEPSEEK_API_KEY, undefined)
+  assert.equal(calls.options.launch.env.DSH_TELEMETRY_DISABLED, '1')
+})
+
+test('single-turn SDK runner returns finalResponse, inherits env untouched, and always closes', async () => {
+  const calls = {}
+  const result = await runWithOfficialSdk({
+    prompt: 'inspect this repository',
+    cwd: '/workspace',
+    nodePath: '/node',
+    env: { DEEPSEEK_API_KEY: 'credential' },
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk(calls),
+  })
+  assert.equal(result.finalResponse, 'answer:inspect this repository')
+  assert.deepEqual(calls.prompts, ['inspect this repository'])
+  assert.equal(calls.options.launch.env.DEEPSEEK_API_KEY, 'credential')
+  assert.equal(calls.closed, 1)
+})
+
+test('interactive Coding CLI reuses one official harness until /exit and redacts turn errors', async () => {
+  const calls = {}
+  let closed = false
+  const output = { chunks: [], isTTY: false, write(value) { this.chunks.push(value) } }
+  const lines = ['first', '', 'fails', '/exit', 'ignored']
+  const readline = {
+    setPrompt(value) { calls.promptLabel = value },
+    prompt() { calls.promptDisplays = (calls.promptDisplays ?? 0) + 1 },
+    close() { closed = true },
+    async *[Symbol.asyncIterator]() { yield* lines },
+  }
+  await runOfficialSdkCli({
+    cwd: '/workspace',
+    nodePath: '/node',
+    env: { DEEPSEEK_API_KEY: 'credential' },
+    sessionId: 'workbench-test-session',
+    output,
+    input: {},
+    readlineFactory: () => readline,
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk(calls, {
+      run: prompt => prompt === 'fails'
+        ? Promise.reject(new Error(`Bearer ${'private-token'} failed`))
+        : { finalResponse: `answer:${prompt}` },
+    }),
+  })
+  assert.deepEqual(calls.prompts, ['first', 'fails'])
+  assert.deepEqual(calls.sessionIds, ['workbench-test-session'])
+  assert.deepEqual(calls.runOptions, [
+    { sessionId: 'workbench-test-session' },
+    { sessionId: 'workbench-test-session' },
+  ])
+  assert.equal(calls.closed, 1)
+  assert.equal(closed, true)
+  assert.equal(calls.promptLabel, 'dsh> ')
+  assert.equal(output.chunks.join('').includes('private-token'), false)
+  assert.match(output.chunks.join(''), /answer:first/)
+  assert.match(output.chunks.join(''), /Bearer \[REDACTED\]/)
+})
+
+test('keyless SDK environment removes common model credentials', () => {
+  const env = keylessSdkEnvironment({ PATH: '/bin', OPENAI_API_KEY: 'x', DEEPSEEK_API_KEY: 'y' }, '/tmp/home')
+  assert.deepEqual(env, { PATH: '/bin', DSH_HOME: '/tmp/home', DSH_TELEMETRY_DISABLED: '1' })
+})
+
+test('workbench routes sdk-smoke, sdk prompt, and cli to the executable SDK layer', async () => {
+  const lines = []
+  const calls = []
+  const hostProcess = { exitCode: undefined }
+  const logger = { log: value => lines.push(value), error: value => lines.push(value) }
+  const sdkRunners = {
+    async runOfficialSdkSmoke() { calls.push(['smoke']); return fakePaths },
+    async runWithOfficialSdk(options) { calls.push(['sdk', options.prompt]); return { finalResponse: 'official answer' } },
+    async runOfficialSdkCli() { calls.push(['cli']) },
+  }
+  await main(['sdk-smoke'], { logger, hostProcess, sdkRunners })
+  await main(['sdk', 'inspect', 'repo'], { logger, hostProcess, sdkRunners })
+  await main(['cli'], { logger, hostProcess, sdkRunners })
+  assert.deepEqual(calls, [['smoke'], ['sdk', 'inspect repo'], ['cli']])
+  assert.match(lines.join('\n'), /PASS  official SDK initialized/)
+  assert.match(lines.join('\n'), /official answer/)
+  assert.equal(hostProcess.exitCode, undefined)
+})
+
+test('workbench rejects an empty sdk prompt and redacts SDK errors', async () => {
+  const secret = 'sensitive-value'
+  const lines = []
+  const hostProcess = { exitCode: undefined }
+  const logger = { log: value => lines.push(value), error: value => lines.push(value) }
+  const sdkRunners = {
+    async runOfficialSdkSmoke() { throw new Error(`DEEPSEEK_API_KEY=${secret}`) },
+    async runWithOfficialSdk() { throw new Error('should not run') },
+    async runOfficialSdkCli() {},
+  }
+  await main(['sdk'], { logger, hostProcess, sdkRunners })
+  assert.equal(hostProcess.exitCode, 1)
+  assert.match(lines.at(-1), /non-empty prompt/)
+  hostProcess.exitCode = undefined
+  await main(['sdk-smoke'], { logger, hostProcess, sdkRunners })
+  assert.equal(hostProcess.exitCode, 1)
+  assert.equal(lines.join('\n').includes(secret), false)
+  assert.match(lines.join('\n'), /\[REDACTED\]/)
 })

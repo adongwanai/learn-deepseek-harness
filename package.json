@@ -13,6 +13,7 @@
     "preview": "vite preview --config apps/web/vite.config.ts",
     "typecheck": "tsc -b",
     "test": "vitest run && node --test apps/workbench/tests/*.test.mjs",
+    "test:e2e": "playwright test",
     "test:watch": "vitest",
     "content:check": "tsx scripts/check-content.ts",
     "content:generate": "tsx scripts/generate-chapters.ts",
@@ -21,6 +22,9 @@
     "workbench": "npx --yes node@24 apps/workbench/src/cli.mjs web",
     "workbench:prepare": "npx --yes node@24 apps/workbench/src/cli.mjs prepare",
     "workbench:headless": "npx --yes node@24 apps/workbench/src/cli.mjs headless",
+    "workbench:sdk-smoke": "npx --yes node@24 apps/workbench/src/cli.mjs sdk-smoke",
+    "workbench:sdk": "npx --yes node@24 apps/workbench/src/cli.mjs sdk",
+    "workbench:cli": "npx --yes node@24 apps/workbench/src/cli.mjs cli",
     "workbench:plugin-smoke": "npx --yes node@24 apps/workbench/src/cli.mjs plugin-smoke",
     "workbench:doctor": "npx --yes node@24 apps/workbench/src/cli.mjs doctor"
   },
@@ -33,6 +37,8 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "@playwright/test": "^1.55.0",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

@@ -122,8 +122,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。",
-        "correction": "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。"
+        "wrong": "Everything is a Plugin 只是把所有文件命名为 plugin",
+        "correction": "Everything is a Plugin 只是把所有文件命名为 plugin；它真正统一的是能力组合、作用域和生命周期所有权。"
       }
     ]
   },
@@ -140,7 +140,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Everything is a Plugin 不是把所有文件命名为 plugin，而是统一能力组合与生命周期所有权。",
+          "Everything is a Plugin 只是把所有文件命名为 plugin；它真正统一的是能力组合、作用域和生命周期所有权。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

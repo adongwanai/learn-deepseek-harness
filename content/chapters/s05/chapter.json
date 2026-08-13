@@ -122,8 +122,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Turn 不是一条 message",
-        "correction": "Turn 不是一条 message；一次 turn 可以包含多次 assistant/tool 往返。"
+        "wrong": "一个 Turn 就是一条 message",
+        "correction": "一个 Turn 就是一条 message；一个 Turn 可以包含多次模型 Step 与 assistant/tool 往返。"
       }
     ]
   },
@@ -140,7 +140,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Turn 不是一条 message；一次 turn 可以包含多次 assistant/tool 往返。",
+          "一个 Turn 就是一条 message；一个 Turn 可以包含多次模型 Step 与 assistant/tool 往返。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

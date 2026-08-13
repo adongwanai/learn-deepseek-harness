@@ -58,8 +58,17 @@ function LearnView({ content, chapter }: { content: ChapterContent; chapter: Fla
 
 function TraceView({ content }: { content: ChapterContent }) {
   const trace = normalizeTrace(content)
-  if (!trace.items.length) return null
-  return <div className="trace-view">{trace.scenario ? <p className="view-intro"><strong>场景：</strong>{trace.scenario}</p> : null}<ol className="trace-list">{trace.items.map((item, index) => <li key={`${item.actor}-${index}`}><span className="trace-index">{String(index + 1).padStart(2, '0')}</span><article><span className="trace-actor">{item.actor}</span><h2>{item.title}</h2><p>{item.detail}</p>{item.payload ? <pre><code>{item.payload}</code></pre> : null}</article></li>)}</ol>{trace.guide ? <p className="trace-guide">{trace.guide}</p> : null}</div>
+  if (!trace.items.length && !trace.rows.length) return null
+  return <div className="trace-view">
+    {trace.scenario ? <p className="view-intro"><strong>场景：</strong>{trace.scenario}</p> : null}
+    {trace.rows.length ? <div className="trace-comparison-scroll" tabIndex={0}>
+      <table className="trace-comparison" aria-label="DeepSeek Harness、Claude Code 与 Pi 轨迹对比">
+        <thead><tr><th scope="col">阶段</th><th scope="col">DeepSeek Harness</th><th scope="col">Claude Code</th><th scope="col">Pi</th></tr></thead>
+        <tbody>{trace.rows.map((row) => <tr key={row.stage}><th scope="row"><strong>{row.stage}</strong>{row.certainty ? <small>{row.certainty}</small> : null}</th><td>{row.deepseekHarness}</td><td>{row.claudeCode}</td><td>{row.pi}</td></tr>)}</tbody>
+      </table>
+    </div> : <ol className="trace-list">{trace.items.map((item, index) => <li key={`${item.actor}-${index}`}><span className="trace-index">{String(index + 1).padStart(2, '0')}</span><article><span className="trace-actor">{item.actor}</span><h2>{item.title}</h2><p>{item.detail}</p>{item.payload ? <pre><code>{item.payload}</code></pre> : null}</article></li>)}</ol>}
+    {trace.guide ? <p className="trace-guide">{trace.guide}</p> : null}
+  </div>
 }
 
 function CopyButton({ text }: { text: string }) {

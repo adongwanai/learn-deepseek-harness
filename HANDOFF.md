@@ -11,23 +11,25 @@ V1 明确不包含 30 章全集、完整官方重写或原生桌面壳。
 ## Current State
 
 - Repository: this repository root
-- Branch: `codex/learn-deepseek-harness`
-- Git history: initial public release is being prepared.
+- Repository: `https://github.com/adongwanai/learn-deepseek-harness`
+- Branch: `main`
+- Published site: `https://adongwanai.github.io/learn-deepseek-harness/`
 - Research snapshot: DeepSeek Harness `0.1.0-rc.5`, commit
   `47f943859bef60e4160492346772ded9b24f765a`.
 - Present implementation areas: `apps/web`, `apps/workbench`,
   `packages/mini-dsh`, `content`, `docs`, and `lessons`.
 - S02-S11 已形成只能依赖上一章的累计课程链；S12 切换到锁定官方源码，包含
-  keyless profile/plugin smoke 与 SDK 契约。
+  keyless profile/plugin smoke、真实 SDK handshake 与课程交互 CLI。
 - Web 的 Code/Diff 已由真实 lesson 源码生成，内容检查会拒绝占位和源码漂移。
 
 ## Current Validation
 
 2026-08-14 最近一次验证：内容契约、TypeScript 和 Vite 生产构建通过；14 个
-Vitest 文件中的 39 个测试与 8 个 Workbench 测试通过。仓库门禁确认 24 道网页
+Vitest 文件中的 41 个测试与 16 个 Workbench 测试通过。仓库门禁确认 24 道网页
 面试题、171 个证据 URL、4 张技术图且无凭据形态。独立内容审查结论为 PASS；官方
 锁定源码已成功构建，`workbench:doctor` 全部 PASS，真实 Cordis plugin smoke
-观察到 `loaded -> disposed`。
+观察到 `loaded -> disposed`，真实 SDK smoke 观察到 `initialize -> close`。390/1440
+双视口课程扫描与 Playwright 基础无障碍门禁通过。
 
 ```bash
 pnpm content:check
@@ -35,16 +37,18 @@ pnpm typecheck
 pnpm test
 pnpm repository:check
 pnpm build
+pnpm test:e2e
 pnpm workbench:doctor
+pnpm workbench:sdk-smoke
 pnpm workbench:plugin-smoke
 ```
 
 ## Known Risks
 
-- GPT Image 2 概念封面待用户确认视觉参数后生成；技术架构图已完成，不阻塞课程发布。
-- Web 主入口压缩前约 528 kB；后续可按视图拆包，不影响当前正确性。
-- 浏览器 screenshot 子命令在本机卡住；已用 DOM、资源尺寸、可访问树和 1440/390px
-  溢出检查完成替代验收。
+- GPT Image 2 概念封面待用户确认视觉参数后生成；四张技术架构图已完成。
+- Web 主入口压缩前约 541 kB；后续可按视图拆包，不影响当前正确性。
+- Playwright 已覆盖 390/1440 视口、关键路由状态与 axe 基线；详细结果见
+  `docs/reviews/release-audit-2026-08-14.md`。
 - Credentials were shared in an earlier conversation. Never reproduce them or
   write them into files, logs, generated assets, commits, or handoff notes.
 - The custom Responses relay does not implement `/responses/compact`. The local
@@ -54,5 +58,5 @@ pnpm workbench:plugin-smoke
 
 ## Next Step
 
-创建首个提交，推送公开 GitHub 仓库并验证 Pages；用户确认后再生成 GPT Image 2
-概念封面。
+用户确认 Baoyu 参数后，用 GPT Image 2 生成概念封面并接入首页；然后重跑全量门禁、
+推送 `main`，等待 CI/Pages 并验收公开站点。

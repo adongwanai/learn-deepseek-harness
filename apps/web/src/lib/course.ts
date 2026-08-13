@@ -10,6 +10,7 @@ import type {
   LabContent,
   SearchMatch,
   TraceItem,
+  TraceComparisonRow,
   ViewId,
 } from '../types'
 
@@ -38,10 +39,21 @@ export function chapterSummary(content?: ChapterContent): string | undefined {
   return content?.summary ?? content?.meta?.summary
 }
 
-export function normalizeTrace(content: ChapterContent): { scenario?: string; guide?: string; items: TraceItem[] } {
-  if (Array.isArray(content.trace)) return { items: content.trace }
+export function normalizeTrace(content: ChapterContent): { scenario?: string; guide?: string; items: TraceItem[]; rows: TraceComparisonRow[] } {
+  if (Array.isArray(content.trace)) return { items: content.trace, rows: [] }
   const trace = asRecord(content.trace)
   const events = Array.isArray(trace?.events) ? trace.events : []
+  const rows = Array.isArray(trace?.rows) ? trace.rows.flatMap((row) => {
+    const item = asRecord(row)
+    if (!item || typeof item.stage !== 'string') return []
+    return [{
+      stage: item.stage,
+      deepseekHarness: String(item.deepseekHarness ?? ''),
+      claudeCode: String(item.claudeCode ?? ''),
+      pi: String(item.pi ?? ''),
+      certainty: typeof item.certainty === 'string' ? item.certainty : undefined,
+    }]
+  }) : []
   return {
     scenario: typeof trace?.scenario === 'string' ? trace.scenario : undefined,
     guide: typeof trace?.readingGuide === 'string' ? trace.readingGuide : undefined,
@@ -55,7 +67,26 @@ export function normalizeTrace(content: ChapterContent): { scenario?: string; gu
         payload: typeof item.payload === 'string' ? item.payload : undefined,
       }]
     }),
+    rows,
   }
+}
+
+export function headingId(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase('zh-CN')
+    .replace(/[`*_~]/g, '')
+    .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+export function markdownHeadings(markdown: string): Array<{ depth: 2 | 3; text: string; id: string }> {
+  return markdown.split('\n').flatMap((line) => {
+    const match = line.match(/^(##|###)(?!#)\s+(.+?)\s*#*$/)
+    if (!match) return []
+    const text = match[2].replace(/[`*_~]/g, '').trim()
+    return [{ depth: match[1].length as 2 | 3, text, id: headingId(text) }]
+  })
 }
 
 export function normalizeCode(content: ChapterContent): CodeSample[] {

@@ -10,12 +10,13 @@ interface SidebarProps {
   query: string
   open: boolean
   courseVersion: string
+  whitepaperActive: boolean
   onQueryChange: (value: string) => void
   onClose: () => void
   onSelect: (slug: string, view?: ViewId) => void
 }
 
-export function Sidebar({ course, chapters, matches, selectedSlug, completed, query, open, courseVersion, onQueryChange, onClose, onSelect }: SidebarProps) {
+export function Sidebar({ course, chapters, matches, selectedSlug, completed, query, open, courseVersion, whitepaperActive, onQueryChange, onClose, onSelect }: SidebarProps) {
   const matchById = new Map(matches.map((match) => [match.chapter.id, match]))
 
   return <>
@@ -36,7 +37,7 @@ export function Sidebar({ course, chapters, matches, selectedSlug, completed, qu
         {query ? <button type="button" onClick={() => onQueryChange('')} aria-label="清空搜索"><X size={15} /></button> : null}
       </label>
 
-      <a className="whitepaper-link" href="#/whitepaper" onClick={onClose}><BookOpenText size={17} aria-hidden="true" /><span><strong>源码白皮书</strong><small>653 行中文深度导读</small></span></a>
+      <a className={whitepaperActive ? 'whitepaper-link active' : 'whitepaper-link'} href="#/whitepaper" onClick={onClose} aria-current={whitepaperActive ? 'page' : undefined}><BookOpenText size={17} aria-hidden="true" /><span><strong>源码白皮书</strong><small>653 行中文深度导读</small></span></a>
 
       <nav className="course-nav" aria-label="课程章节">
         {matches.length === 0 ? <div className="search-empty"><MagnifyingGlass size={24} /><p>正文、代码和题库中都没有匹配项</p><button type="button" onClick={() => onQueryChange('')}>清除搜索</button></div> :
@@ -47,7 +48,7 @@ export function Sidebar({ course, chapters, matches, selectedSlug, completed, qu
               <h2>{part.title}</h2>
               <ol>{visible.map((chapter) => {
                 const match = matchById.get(chapter.id)!
-                const active = chapter.slug === selectedSlug
+                const active = !whitepaperActive && chapter.slug === selectedSlug
                 const isComplete = completed.has(chapter.id)
                 return <li key={chapter.id}>
                   <button className={active ? 'chapter-link active' : 'chapter-link'} onClick={() => onSelect(chapter.slug, match.view)} aria-current={active ? 'page' : undefined}>

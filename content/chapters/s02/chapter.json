@@ -122,8 +122,8 @@
   "misconceptions": {
     "items": [
       {
-        "wrong": "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。",
-        "correction": "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。"
+        "wrong": "Agent Loop 本身就是完整 Harness",
+        "correction": "Agent Loop 本身就是完整 Harness；Agent Loop 只是 Harness 的执行脊柱，不包含完整的会话、策略与产品入口。"
       }
     ]
   },
@@ -140,7 +140,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Agent Loop 是 Harness 的脊柱，不等于包含会话、策略和产品入口的整个 Harness。",
+          "Agent Loop 本身就是完整 Harness；Agent Loop 只是 Harness 的执行脊柱，不包含完整的会话、策略与产品入口。",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

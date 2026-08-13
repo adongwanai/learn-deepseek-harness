@@ -1,81 +1,81 @@
-# Mini DSH Source Evidence Index
+# Mini DSH 源码证据索引
 
-The complete Chinese source whitepaper is
-[`deepseek-harness-whitepaper.zh-CN.md`](deepseek-harness-whitepaper.zh-CN.md).
-This file is the compact audit policy and contract index used by course tooling;
-it is not intended to replace the narrative whitepaper.
+完整中文白皮书见
+[`deepseek-harness-whitepaper.zh-CN.md`](deepseek-harness-whitepaper.zh-CN.md)。
+本文件是课程工具使用的紧凑审计策略与契约索引，不替代叙事白皮书。
 
-## Scope
+## 范围
 
-This whitepaper explains the evidence boundary for the 12-chapter Mini DSH
-course. It does not claim that Mini DSH reimplements all official packages or
-that a teaching contract is API-compatible with future DeepSeek Harness
-releases.
+本白皮书解释 12 章 Mini DSH 课程的证据边界。它不声称 Mini DSH 重写了全部官方包，
+也不声称教学契约与未来 DeepSeek Harness 版本保持 API 兼容。
 
-The official baseline is DeepSeek Harness `0.1.0-rc.5`, commit
-`47f943859bef60e4160492346772ded9b24f765a`. The comparison benchmark is
-`shareAI-lab/learn-claude-code` at commit
-`eb4307f4e495d2ed22699e1e5682eb55f8076ade`. Cordis design claims refer to
-the paper _A Programming Paradigm for Spatiotemporal Composability_.
+官方基线为 DeepSeek Harness `0.1.0-rc.5`，commit
+`47f943859bef60e4160492346772ded9b24f765a`。对标基线为
+`shareAI-lab/learn-claude-code` commit
+`eb4307f4e495d2ed22699e1e5682eb55f8076ade`。Cordis 设计主张固定到论文
+_A Programming Paradigm for Spatiotemporal Composability_，`cordiverse/paper`
+tag `v8`、commit `948a07b369c62adb3b12e102458be5c18dfb69b9`。
 
-## Evidence tiers
+## 证据等级
 
-| Tier | Meaning                                 | Allowed use                                             |
-| ---- | --------------------------------------- | ------------------------------------------------------- |
-| A    | File at a locked official source commit | State behavior or architecture at that snapshot         |
-| B    | Current official documentation          | Describe a current surface with a retrieval date        |
-| C    | Official paper or preprint              | Explain a design claim, not prove current code behavior |
-| D    | Author or community explanation         | Supply context while labeling the speaker and date      |
-| E    | Course inference                        | Teach a mental model with an explicit boundary          |
+| 等级 | 含义 | 允许用途 |
+| --- | --- | --- |
+| A | 锁定官方源码提交中的文件 | 陈述该快照的行为或架构 |
+| B | 当前官方产品文档 | 携带检索日期描述公开表面 |
+| C | 官方论文或预印本 | 解释设计主张，不证明当前代码行为 |
+| D | 作者或社区解释 | 标明说话者与日期后提供背景 |
+| E | 课程推导 | 在明确边界下教授心智模型 |
 
-Every technical chapter stores its official sources under
-`officialEvidence.evidence`, and every interview card carries its own evidence
-array. `npm run content:check` rejects missing evidence, incomplete interview
-cards, missing lesson artifacts, non-contiguous chapter IDs, or a chapter count
-other than 12.
+每个技术章节把官方来源保存在 `officialEvidence.evidence`，每张面试卡也携带自己的
+证据数组。`npm run content:check` 会拒绝证据缺失、面试卡不完整、课程产物缺失、章节
+编号不连续或章节数不是 12 的状态。
 
-## Contract map
+## C/D 证据台账
 
-| Course mechanism                        | Mini DSH implementation                         | Locked official evidence surface                                                                               |
+| ID | 等级 | 稳定来源 | 最窄允许主张 | 边界 |
+| --- | --- | --- | --- | --- |
+| C1 | C | [Cordis 论文 PDF@948a07b](https://github.com/cordiverse/paper/blob/948a07b369c62adb3b12e102458be5c18dfb69b9/paper.pdf) | 定义空间/时间可组合性与 Context/effect/coeffect 模型 | 不证明当前 DSH 代码行为 |
+| C2 | C | [Cordis 论文仓库@948a07b](https://github.com/cordiverse/paper/tree/948a07b369c62adb3b12e102458be5c18dfb69b9) | 以预印本主张描述 effect tracking、依赖解析、Loader reconciliation 与 HMR | 预印本仍在主动修订 |
+| C3 | C | 同一固定 PDF | 把自演化 Agent Harness 列为动机和未来验证案例 | 不证明安全性、性能或生产就绪 |
+| D1 | D | 用户提供的无署名中文解读，核验于 2026-08-14 | 呈现中文社区的常见疑问与学习动机 | 无稳定公开作者/来源；技术结论必须重新获得 A/B 证据 |
+
+本次审计没有取得同时满足稳定访问和作者身份可验证的 X/Twitter 原帖。因此课程不会把
+用户整理伪装成社交媒体原始引用。
+
+## 契约地图
+
+| 课程机制 | Mini DSH 实现 | 锁定官方证据面 |
 | --------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Agent loop and stop reasons             | `packages/mini-dsh/src/agent.ts`                | `packages/core/agent-loop/README.md`                                                                           |
-| Tool registry and adapter boundary      | `tools.ts`, `fake-adapter.ts`                   | `packages/core/tools/README.md`; `packages/llm/llm-deepseek/README.md`                                         |
-| Plugin lifecycle and reversible effects | `context.ts`                                    | `docs/cordis-primer.md`; `docs/cordis-tutorial/02-lifecycle-and-effects.md`                                    |
-| Turn, step, event interception          | `agent.ts`, `context.ts`                        | `docs/architecture.md#turn-flow`; `docs/cordis-api/events.md`                                                  |
-| Append-only session and reconstruction  | `session.ts`                                    | `packages/core/session/README.md`                                                                              |
-| Steering, resume, and fork              | `inbox.ts`, `session.ts`                        | `docs/subsystems/core.md`; `packages/core/session/README.md`                                                   |
-| Context compaction                      | `compaction.ts`                                 | `packages/compaction/compaction/README.md`; basic/pruner package READMEs                                       |
-| Tool policy, concurrency, cancellation  | `tools.ts`, `agent.ts`                          | `packages/core/tools/README.md`; `docs/tool-execution-pipeline.md`                                             |
-| Permission and sandbox                  | `policy.ts`                                     | user-approval, sandbox, sandbox-policy, and sandbox-local package READMEs                                      |
-| Goal, jobs, subagents, workflows        | `control.ts`, `subagents.ts`, `workflow.ts`     | the four independently owned package-family READMEs                                                            |
-| Web, headless, SDK, official plugin     | `apps/workbench`, `lessons/s12-official-plugin` | `apps/cli/README.md`; `packages/bundle/headless/README.md`; `packages/sdk/client/README.md`; Cordis plugin API |
+| Agent Loop 与停止原因 | `packages/mini-dsh/src/agent.ts` | `packages/core/agent-loop/README.md` |
+| Tool Registry 与 Adapter 边界 | `tools.ts`, `fake-adapter.ts` | `packages/core/tools/README.md`; `packages/llm/llm-deepseek/README.md` |
+| 插件生命周期与可逆 Effect | `context.ts` | `docs/cordis-primer.md`; `docs/cordis-tutorial/02-lifecycle-and-effects.md` |
+| Turn、Step 与事件拦截 | `agent.ts`, `context.ts` | `docs/architecture.md#turn-flow`; `docs/cordis-api/events.md` |
+| 追加式 Session 与重建 | `session.ts` | `packages/core/session/README.md` |
+| Steering、Resume 与 Fork | `inbox.ts`, `session.ts` | `docs/subsystems/core.md`; `packages/core/session/README.md` |
+| Context Compaction | `compaction.ts` | `packages/compaction/compaction/README.md`; basic/pruner 包 README |
+| Tool Policy、并发与取消 | `tools.ts`, `agent.ts` | `packages/core/tools/README.md`; `docs/tool-execution-pipeline.md` |
+| Permission 与 Sandbox | `policy.ts` | user-approval、sandbox、sandbox-policy 与 sandbox-local 包 README |
+| Goal、Job、Subagent、Workflow | `control.ts`, `subagents.ts`, `workflow.ts` | 四个独立所有权包族的 README |
+| Web、Headless、SDK、官方插件 | `apps/workbench`, `lessons/s12-official-plugin` | `apps/cli/README.md`; `packages/bundle/headless/README.md`; `packages/sdk/client/README.md`; Cordis 插件 API |
 
-## Engineering conclusions
+## 工程结论
 
-1. Cordis is valuable to the course because it gives extensions explicit
-   ownership and reversible lifecycles. The transferable lesson is the
-   Scope/Effect contract, not a promise to clone every official plugin.
-2. Append-only session events separate durable facts from model context.
-   Reconstruction, resume, fork, and compaction are different projections or
-   branch operations; none implies rollback of external side effects.
-3. Permission and sandbox answer different questions. Permission authorizes an
-   action; sandbox constrains what an authorized executor can reach. A promised
-   sandbox must fail closed when unavailable.
-4. Web, headless, and SDK are surfaces over runtime semantics. Workbench runs
-   the pinned official package rather than reproducing those semantics in the
-   course site.
+1. Cordis 为扩展提供明确所有权与可逆生命周期；可迁移的知识是 Scope/Effect 契约，
+   不是复刻每一个官方插件。
+2. 追加式 Session Event 把持久事实和模型上下文分开。重建、Resume、Fork 与
+   Compaction 是不同投影或分支操作，都不意味着外部副作用自动回滚。
+3. Permission 与 Sandbox 回答不同问题：前者授权行动，后者限制已授权执行器能触及
+   的范围。承诺的 Sandbox 不可用时必须 fail closed。
+4. Web、Headless 与 SDK 是运行时语义之上的入口。Workbench 启动锁定官方包，
+   不在课程网站里复制这些语义。
 
-## Interview system
+## 面试系统
 
-Each chapter asks one mechanism-level question and includes a short answer,
-expanded answer, strong/partial/weak rubric, common mistakes, follow-ups, and
-evidence. The web interview view stores the learner's draft and self-score
-locally. A strong answer should name ownership, event order, failure boundary,
-and the evidence tier; naming components alone is insufficient.
+每章提出一道机制题，包含短答、展开回答、strong/partial/weak 评分标准、常见错误、
+追问和证据。网页 Interview 视图会在本地保存学习者草稿和自评分。高质量回答应说明
+所有权、事件顺序、失败边界与证据等级，只罗列组件名不够。
 
-## Deferred work
+## 延后工作
 
-The 30-chapter expansion, a native desktop shell, a clone of the official
-package graph, and a full coding-agent product are intentionally outside V1.
-They should be reconsidered only after real completion and retention data from
-the 12-chapter course.
+30 章扩展、原生桌面壳、官方包图复制和完整 Coding Agent 产品明确不在 V1 内。应在
+12 章课程获得真实完成率与留存数据后再评估。
