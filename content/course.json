@@ -19,7 +19,7 @@
       "id": "orientation",
       "title": "Part 1 · 定位",
       "chapters": [
-        { "id": "s01", "slug": "compare-claude-pi-dsh", "title": "Harness、Claude Code、Pi 与 DSH", "artifact": "comparison" }
+        { "id": "s01", "slug": "compare-claude-pi-dsh", "title": "Harness、Claude Code、Pi 与 DSH", "artifact": "comparison", "lesson": "s01-compare" }
       ]
     },
     {

@@ -29,6 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm repository:check
+      - run: pnpm links:check
       - run: pnpm build
         env:
           GITHUB_PAGES: 'true'

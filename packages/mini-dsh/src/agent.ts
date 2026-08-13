@@ -3,6 +3,7 @@ import { HarnessContext } from './context.js'
 import { compactMessages } from './compaction.js'
 import { TurnInbox } from './inbox.js'
 import { SessionLog } from './session.js'
+import { resolveModelOutput } from './stream.js'
 import { ToolRegistry } from './tools.js'
 import type { LlmAdapter, Message, ModelRequest, ToolCallBlock, ToolResultBlock } from './types.js'
 
@@ -69,7 +70,7 @@ export class Agent {
       const request = await this.context.waterfall('agent/request', proposed, async (value) => value)
       let response
       try {
-        response = await this.options.adapter.generate(request)
+        response = await resolveModelOutput(await this.options.adapter.generate(request))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         const cancelled = signal.aborted

@@ -18,6 +18,7 @@
     "content:check": "tsx scripts/check-content.ts",
     "content:generate": "tsx scripts/generate-chapters.ts",
     "repository:check": "tsx scripts/check-repository.ts",
+    "links:check": "tsx scripts/check-links.ts",
     "mini-dsh": "tsx packages/mini-dsh/src/cli.ts",
     "workbench": "npx --yes node@24 apps/workbench/src/cli.mjs web",
     "workbench:prepare": "npx --yes node@24 apps/workbench/src/cli.mjs prepare",

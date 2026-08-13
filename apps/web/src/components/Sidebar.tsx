@@ -1,4 +1,4 @@
-import { BookOpenText, Check, CheckCircle, MagnifyingGlass, SidebarSimple, X } from '@phosphor-icons/react'
+import { BookOpenText, Check, CheckCircle, GithubLogo, MagnifyingGlass, SidebarSimple, X } from '@phosphor-icons/react'
 import type { CourseData, FlatChapter, SearchMatch, ViewId } from '../types'
 
 interface SidebarProps {
@@ -62,7 +62,7 @@ export function Sidebar({ course, chapters, matches, selectedSlug, completed, qu
           })}
       </nav>
 
-      <footer className="sidebar-footer"><span><Check size={14} /> {completed.size}/{chapters.length} 已完成</span><span>课程 v{courseVersion}</span></footer>
+      <footer className="sidebar-footer"><span><Check size={14} /> {completed.size}/{chapters.length} 已完成</span><a href="https://github.com/adongwanai/learn-deepseek-harness" target="_blank" rel="noreferrer"><GithubLogo size={14} />获取源码</a><span>课程 v{courseVersion}</span></footer>
     </aside>
   </>
 }

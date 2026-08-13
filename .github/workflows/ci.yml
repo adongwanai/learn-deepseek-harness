@@ -20,6 +20,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm content:check
       - run: pnpm repository:check
+      - run: pnpm links:check
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

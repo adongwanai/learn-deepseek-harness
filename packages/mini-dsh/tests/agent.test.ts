@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Agent, HarnessContext, ScriptedAdapter, SessionLog, ToolRegistry, TurnInbox } from '../src/index.js'
-import type { ModelRequest, ModelResponse } from '../src/index.js'
+import { Agent, HarnessContext, resolveModelOutput, ScriptedAdapter, SessionLog, ToolRegistry, TurnInbox } from '../src/index.js'
+import type { ModelRequest, ModelResponse, ModelStreamEvent } from '../src/index.js'
+
+function stream(...events: ModelStreamEvent[]): AsyncIterable<ModelStreamEvent> {
+  return (async function* () { yield* events })()
+}
 
 describe('Agent', () => {
   it('runs a tool continuation and preserves reconstructable session order', async () => {
@@ -34,6 +38,59 @@ describe('Agent', () => {
     expect(agent.session.events.map((event) => event.seq)).toEqual(
       agent.session.events.map((_, index) => index + 1),
     )
+  })
+
+  it('normalizes streaming text and tool events inside the integrated agent', async () => {
+    const tools = new ToolRegistry()
+    tools.register({
+      name: 'echo', description: 'echo', inputSchema: { type: 'object' },
+      async execute(input) { return String((input as { value: string }).value) },
+    })
+    let turn = 0
+    const adapter = { async generate() {
+      turn += 1
+      return (async function* () {
+        if (turn === 1) {
+          yield { type: 'tool-call' as const, call: { type: 'tool-call' as const, id: 'stream-1', name: 'echo', arguments: '{"value":"observed"}' } }
+          yield { type: 'finish' as const, reason: 'tool-calls' as const }
+        } else {
+          yield { type: 'text-delta' as const, text: 'Deep' }
+          yield { type: 'text-delta' as const, text: 'Seek' }
+          yield { type: 'finish' as const, reason: 'stop' as const }
+        }
+      })()
+    } }
+    const agent = new Agent({ adapter, tools })
+    await expect(agent.run('stream')).resolves.toMatchObject({ content: [{ type: 'text', text: 'DeepSeek' }] })
+    expect(agent.session.query('tool/result')[0]?.data.content).toEqual([{ type: 'text', text: 'observed' }])
+  })
+
+  it('fails loud when a provider stream ends without finish', async () => {
+    const adapter = { async generate() { return (async function* () { yield { type: 'text-delta' as const, text: 'partial' } })() } }
+    const agent = new Agent({ adapter })
+    await expect(agent.run('incomplete stream')).rejects.toThrow('without a finish event')
+    expect(agent.session.query('turn/end')[0]?.data.reason).toBe('provider-error')
+  })
+
+  it('rejects provider events emitted after finish', async () => {
+    await expect(resolveModelOutput(stream(
+      { type: 'finish', reason: 'stop' },
+      { type: 'text-delta', text: 'late' },
+    ))).rejects.toThrow('text-delta after the finish event')
+  })
+
+  it('rejects duplicate provider finish events', async () => {
+    await expect(resolveModelOutput(stream(
+      { type: 'finish', reason: 'stop' },
+      { type: 'finish', reason: 'tool-calls' },
+    ))).rejects.toThrow('more than one finish event')
+  })
+
+  it('rejects a tool call paired with a non-tool finish reason', async () => {
+    await expect(resolveModelOutput(stream(
+      { type: 'tool-call', call: { type: 'tool-call', id: 'bad-finish', name: 'echo', arguments: '{}' } },
+      { type: 'finish', reason: 'stop' },
+    ))).rejects.toThrow('tool call but finished with stop')
   })
 
   it('returns an error result for malformed tool arguments without crashing the turn', async () => {

@@ -1,5 +1,6 @@
 export * from '../s02-agent-loop/code.js'
 
+import { pathToFileURL } from 'node:url'
 import { runLoop, type Message, type Response } from '../s02-agent-loop/code.js'
 
 export interface Tool {
@@ -49,3 +50,16 @@ export class Tools {
     return tool.execute(input)
   }
 }
+
+export async function demo() {
+  const tools = new Tools()
+  tools.add('upper', { description: '把文本转成大写', async execute(input) { return String(input).toUpperCase() } })
+  const adapted = await adaptDeepSeek((async function* () {
+    yield { type: 'text-delta' as const, text: 'Deep' }
+    yield { type: 'text-delta' as const, text: 'Seek' }
+    yield { type: 'finish' as const, reason: 'stop' as const }
+  })())
+  return { catalog: tools.catalog(), toolResult: await tools.call('upper', 'harness'), adapted }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await demo(), null, 2))

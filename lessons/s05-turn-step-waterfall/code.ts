@@ -1,5 +1,8 @@
 export * from '../s04-cordis-lifecycle/code.js'
 
+import { pathToFileURL } from 'node:url'
+import { run } from '../s04-cordis-lifecycle/code.js'
+
 export type TurnEvent =
   | { type: 'turn/start'; turn: number }
   | { type: 'step/start'; turn: number; step: number }
@@ -30,3 +33,20 @@ export async function waterfall<T>(initial: T, handlers: Handler<T>[]): Promise<
   }
   return dispatch(0, initial)
 }
+
+export async function runTurn(prompt: string) {
+  const rewritten = await waterfall(prompt, [
+    async (value, next) => next(`[已校验] ${value}`),
+    async (value, next) => next(`${value}；请保留证据`),
+  ])
+  const messages = await run(rewritten)
+  const events = traceTurn(messages.filter((message) => message.role === 'tool').length)
+  return { rewritten, messages, events }
+}
+
+export async function demo() {
+  const result = await runTurn('检查实现')
+  return { rewritten: result.rewritten, roles: result.messages.map((message) => message.role), events: result.events.map((event) => event.type) }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await demo(), null, 2))

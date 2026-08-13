@@ -1,3 +1,5 @@
+import { pathToFileURL } from 'node:url'
+
 export type Message = { role: 'user' | 'assistant' | 'tool'; content: string }
 export type Response = { text?: string; tool?: { name: string; input: unknown } }
 
@@ -38,4 +40,4 @@ export async function run(prompt: string): Promise<Message[]> {
   )
 }
 
-if (import.meta.main) console.log(await run('hello harness'))
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await run('hello harness'), null, 2))

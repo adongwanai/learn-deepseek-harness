@@ -1,5 +1,8 @@
 export * from '../s08-context-compaction/code.js'
 
+import { pathToFileURL } from 'node:url'
+import { runLoop } from '../s08-context-compaction/code.js'
+
 export type Risk = 'read' | 'write' | 'execute' | 'network'
 export interface ToolDefinition {
   name: string
@@ -70,3 +73,26 @@ export async function runParallelReads(): Promise<string[]> {
   ])
   return completed
 }
+
+export async function runWithPipeline(prompt: string) {
+  const tools = new ToolRegistry()
+  tools.register({ name: 'upper', description: '把文本转成大写', mode: 'parallel', risk: 'read', async execute(input) { return String(input).toUpperCase() } })
+  const calls: string[] = []
+  const messages = await runLoop(
+    prompt,
+    async (step) => step === 0 ? { tool: { name: 'upper', input: prompt } } : { text: '工具结果已回填' },
+    async (name, input) => {
+      calls.push(name)
+      const result = await tools.execute({ id: 'call-1', name, arguments: JSON.stringify(input) }, new AbortController().signal)
+      return result.content
+    },
+  )
+  return { calls, messages }
+}
+
+export async function demo() {
+  const [{ calls, messages }, parallel] = await Promise.all([runWithPipeline('harness'), runParallelReads()])
+  return { calls, roles: messages.map((message) => message.role), toolResult: messages.find((message) => message.role === 'tool')?.content, parallel }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(await demo(), null, 2))

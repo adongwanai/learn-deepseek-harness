@@ -128,6 +128,7 @@ export interface ChapterContent {
   lab?: LabContent | Record<string, unknown>
   interview?: InterviewQuestion[] | Record<string, unknown>
   officialEvidence?: EvidenceSource[] | { versionWarning?: string; evidence?: EvidenceSource[] }
+  courseResources?: Array<{ label: string; url: string; note?: string }>
   claims?: Claim[]
   tradeoffs?: Record<string, unknown>
   misconceptions?: { items?: Array<{ wrong?: string; correction?: string }> }

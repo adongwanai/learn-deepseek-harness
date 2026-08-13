@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildSteeredSession, Log } from './code.js'
+import { buildSteeredSession, demo, Log } from './code.js'
 
 it('separates steering, follow-up, resume snapshot, and fork boundaries', () => {
   const { session, fork, pending } = buildSteeredSession()
@@ -9,4 +9,9 @@ it('separates steering, follow-up, resume snapshot, and fork boundaries', () => 
   expect(pending).toEqual(['summarize the evidence'])
   expect(fork.events.at(-1)?.type).toBe('turn/end')
   expect(() => session.fork(1)).toThrow('stable turn boundary')
+})
+
+it('shows consumed steering and pending follow-up in the direct demo', () => {
+  expect(demo()).toMatchObject({ pending: ['summarize the evidence'] })
+  expect(demo().sessionEvents).toContain('inbox/consume')
 })

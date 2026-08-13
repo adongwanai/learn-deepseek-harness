@@ -208,7 +208,7 @@ export function searchCourse(
     const content = contents.get(chapter.slug)
     const base = [chapter.id, chapter.slug, chapter.title, chapter.partTitle].join(' ')
     const candidates: Array<[ViewId, string]> = [
-      ['learn', `${base} ${searchable(content?.meta)} ${searchable(content?.mentalModel)} ${searchable(content?.problem)} ${searchable(content?.mechanism)} ${searchable(content?.learn)} ${searchable(content?.tradeoffs)} ${searchable(content?.misconceptions)}`],
+      ['learn', `${base} ${searchable(content?.meta)} ${searchable(content?.mentalModel)} ${searchable(content?.problem)} ${searchable(content?.mechanism)} ${searchable(content?.learn)} ${searchable(content?.tradeoffs)} ${searchable(content?.misconceptions)} ${searchable(content?.courseResources)}`],
       ['trace', searchable(content?.trace)],
       ['code', `${searchable(content?.code)} ${searchable(content?.runnableCode)}`],
       ['diff', `${searchable(content?.diff)} ${searchable(content?.sourceDiff)}`],

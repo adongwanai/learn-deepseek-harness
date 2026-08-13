@@ -1,61 +1,59 @@
-# S12 - Web、Headless、SDK 与官方插件毕业项目
+# S12 - Web、Headless、SDK 与官方插件
 
-课程在这里停止扩展 Mini DSH，切换到锁定的官方源码。`code.ts` 是一个可由
-官方 Cordis Loader 加载的插件：它直接导入 `@deepseek-ai/cordis` 的 `Context`
-类型，导出官方约定的 `apply(ctx, config)`，并用
-`ctx.effect(() => disposer)` 把资源清理绑定到插件 fiber。
+## 工程问题
 
-先完成 Workbench 的两条 keyless 毕业链：
+课程若只停在自制循环，读者无法验证知识能否迁移到官方源码；若声称完整兼容又会误导。
+
+**心智模型：** Mini DSH 用于学习契约；毕业项目切换到锁定官方运行时，通过 Workbench 启动多入口并实现真实 Cordis 插件。
+
+## 本章新增
+
+[code.ts](./code.ts) 是真实官方 Cordis 插件源码，需要由 Workbench 的官方 Loader 加载；它不是可直接执行的 Mini DSH 累计实现。本章停止扩展 Mini DSH，切换到锁定官方运行时。本章只增加以下机制：
+
+- Workbench 固定 @deepseek-ai/dsh@0.1.0-rc.5
+- Web、headless 与交互 CLI 均启动锁定官方运行时
+- SDK smoke 真实完成 JSON-RPC initialize 与 close
+- 毕业插件只依赖锁定 commit 的 Cordis 扩展契约
+
+行为契约在 [code.test.ts](./code.test.ts)，修改实现前先阅读失败边界。
+
+## 运行
+
+从仓库根目录执行：
 
 ```bash
+pnpm workbench:doctor
 pnpm workbench:prepare
 pnpm workbench:sdk-smoke
 pnpm workbench:plugin-smoke
-```
 
-SDK smoke 从锁定缓存加载官方 TypeScript SDK，启动官方 JSON-RPC runtime，完成
-`initialize -> close`，不提交 prompt。插件 smoke 不会 mock Cordis，它会：
-
-1. 用锁定上游安装的 TypeScript 和 `@deepseek-ai/cordis` 编译 `code.ts`；
-2. 在临时 `DSH_HOME` 创建一个零 bundle profile；
-3. 通过该 profile 的 `cordis.patch.yml` 插入插件；
-4. 启动锁定提交的官方 `dsh --profile`，观察 `loaded` 后发送 `SIGTERM`；
-5. 验证官方卸载路径通过 `ctx.effect` 写出 `disposed`。
-
-零 bundle profile 不挂载 LLM、Agent 或 Provider。smoke 还会从子进程环境中移除
-常见模型凭据，所以它证明的是“官方 profile/patch/Loader/Cordis 集成可启动并清理”，
-不是一次模型推理。
-
-有模型凭据后，再分别体验完整产品入口：
-
-```bash
+# 以下真实任务需要本地模型凭据
 pnpm workbench -- --port 3080
-pnpm workbench:headless -- "检查当前仓库"
+pnpm workbench:headless -- "检查当前仓库并总结风险"
 pnpm workbench:cli
-pnpm workbench:sdk -- "检查当前仓库"
+pnpm workbench:sdk -- "修复测试并说明改动"
 ```
 
-Web 与 Headless 是锁定官方 CLI profile。交互 CLI 是课程提供的 SDK 薄前门，每轮
-仍由官方 JSON-RPC coding-agent composition 执行；它不是锁定仓库自带的官方 TUI。
+## 预期观察
 
-手工接入现有 profile 时，先将插件发布或编译为 profile 可解析的模块，再在该
-profile 的 `cordis.patch.yml` 中插入：
+- SDK smoke 会在锁定官方 JSON-RPC runtime 上完成 initialize -> close。
+- 插件 smoke 会经真实 Cordis Loader 观察 loaded -> disposed；缺少模型凭据的真实任务会明确返回 MISSING_CREDENTIAL。
 
-```yaml
-- insert:
-    - id: learn-dsh-course-evidence
-      name: '/absolute/path/to/code.js'
-      config:
-        markerPath: '/absolute/path/to/lifecycle.jsonl'
-```
+## 动手练习
 
-Profile 的用户 patch 会排在 bundle layers 之后；插件模块必须能从 profile 或绝对
-路径解析。官方来源证据：
+把 `code.ts` 的 marker 扩展成一个真实业务 Effect，保留 disposer，再运行 `pnpm workbench:plugin-smoke`。通过标准是官方 Loader 仍输出 `loaded -> disposed`。
 
-- `docs/cordis-tutorial/01-first-plugin.md`
-- `docs/cordis-tutorial/02-lifecycle-and-effects.md`
-- `packages/boot/app-boot/src/profile.ts`
-- `apps/cli/src/profile-boot.ts`
-- `packages/sdk/client/README.md`
+## 实现边界
 
-以上路径均对应锁定提交 `47f943859bef60e4160492346772ded9b24f765a`。
+Keyless smoke 不发起模型请求；Web、Headless、CLI 与 SDK 真实任务只从本地环境或官方 UI 读取凭据。
+
+课程实现用于暴露机制，不宣称与官方 API 兼容。下列事实固定到 DeepSeek Harness
+`0.1.0-rc.5` / commit `47f943859bef60e4160492346772ded9b24f765a`：
+
+- [官方 CLI Web 与 Headless](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/apps/cli/README.md)：课程只提取与本章相关的契约。
+- [官方 SDK client](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/sdk/client/README.md)：课程只提取与本章相关的契约。
+- [官方 Cordis plugin 教程](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/cordis-tutorial/01-first-plugin.md)：课程只提取与本章相关的契约。
+
+## 继续学习
+
+[上一章：Subagent、Goal 与 Workflow](../s11-subagent-goal-workflow/README.md) | [官方 Workbench](../../apps/workbench/README.md)
