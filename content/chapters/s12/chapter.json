@@ -137,7 +137,7 @@
     "items": [
       {
         "wrong": "Workbench 是 Mini DSH 的换皮",
-        "correction": "Workbench 是 Mini DSH 的换皮；Workbench 实际启动锁定官方源码，课程代码只负责版本、进程和验证边界。"
+        "correction": "Workbench 实际启动锁定官方源码，课程代码只负责版本、进程和验证边界。"
       }
     ]
   },
@@ -154,7 +154,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Workbench 是 Mini DSH 的换皮；Workbench 实际启动锁定官方源码，课程代码只负责版本、进程和验证边界。",
+          "Workbench 是 Mini DSH 的换皮",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

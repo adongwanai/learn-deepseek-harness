@@ -25,11 +25,13 @@ V1 明确不包含 30 章全集、完整官方重写或原生桌面壳。
 ## Current Validation
 
 2026-08-14 最近一次验证：内容契约、TypeScript 和 Vite 生产构建通过；14 个
-Vitest 文件中的 41 个测试与 16 个 Workbench 测试通过。仓库门禁确认 24 道网页
+Vitest 文件中的 41 个测试与 20 个 Workbench 测试通过。仓库门禁确认 24 道网页
 面试题、171 个证据 URL、4 张技术图且无凭据形态。独立内容审查结论为 PASS；官方
 锁定源码已成功构建，`workbench:doctor` 全部 PASS，真实 Cordis plugin smoke
 观察到 `loaded -> disposed`，真实 SDK smoke 观察到 `initialize -> close`。390/1440
-双视口课程扫描与 Playwright 基础无障碍门禁通过。
+双视口课程扫描与 Playwright 基础无障碍门禁通过（9 passed / 1 skipped）。
+S02-S12 常见误区已拆成明确的“错误说法 / 正确理解”；SDK 模型
+失败现会保留官方错误码并以非零状态退出，所有官方入口共用锁定快照验证。
 
 ```bash
 pnpm content:check
@@ -45,7 +47,7 @@ pnpm workbench:plugin-smoke
 
 ## Known Risks
 
-- GPT Image 2 概念封面待用户确认视觉参数后生成；四张技术架构图已完成。
+- GPT Image 2 概念封面待用户确认视觉参数后生成；四张技术架构图已完成。项目要求图像本身无文字、无水印，中文标题由网页渲染；这一次项目要求覆盖用户级 Baoyu 默认水印。
 - Web 主入口压缩前约 541 kB；后续可按视图拆包，不影响当前正确性。
 - Playwright 已覆盖 390/1440 视口、关键路由状态与 axe 基线；详细结果见
   `docs/reviews/release-audit-2026-08-14.md`。
@@ -58,5 +60,6 @@ pnpm workbench:plugin-smoke
 
 ## Next Step
 
-用户确认 Baoyu 参数后，用 GPT Image 2 生成概念封面并接入首页；然后重跑全量门禁、
-推送 `main`，等待 CI/Pages 并验收公开站点。
+用户确认 `conceptual / dark / digital / none / balanced / 16:9 / zh / no watermark /
+Baoyu Imagine + GPT Image 2` 后，生成概念封面并接入首页与社交元数据；然后
+重跑全量门禁、推送 `main`，等待 CI/Pages 并验收公开站点。

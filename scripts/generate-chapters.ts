@@ -171,6 +171,13 @@ function sources(seed: ChapterSeed) {
   }))
 }
 
+function splitMisconception(value: string) {
+  const [wrong, ...correctionParts] = value.split('；')
+  const correction = correctionParts.join('；').trim()
+  if (!wrong?.trim() || !correction) throw new Error(`invalid misconception pair: ${value}`)
+  return { wrong: wrong.trim(), correction }
+}
+
 function unifiedDiff(previousPath: string | undefined, currentPath: string): string {
   const args = previousPath
     ? ['diff', '--no-index', '--no-color', '--', previousPath, currentPath]
@@ -184,6 +191,7 @@ function unifiedDiff(previousPath: string | undefined, currentPath: string): str
 
 async function chapter(seed: ChapterSeed, previousLesson?: string) {
   const evidence = sources(seed)
+  const misconception = splitMisconception(seed.misconception)
   const lessonPath = `lessons/${seed.lesson}/code.ts`
   const testPath = `lessons/${seed.lesson}/code.test.ts`
   const [lessonSource, testSource] = await Promise.all([
@@ -251,13 +259,13 @@ async function chapter(seed: ChapterSeed, previousLesson?: string) {
       verify: [`npx vitest run lessons/${seed.lesson}`, '能口头说明课程实现与官方实现的差异'],
       stretch: '把事件输出为 JSONL，并检查 seq 与终止条件。',
     },
-    misconceptions: { items: [{ wrong: seed.misconception.split('；')[0], correction: seed.misconception }] },
+    misconceptions: { items: [misconception] },
     interview: {
       questions: [{
         id: `${seed.id}-q01`, question: seed.interview, shortAnswer: seed.shortAnswer,
         longAnswer: `${seed.shortAnswer} 回答时应先说明运行时所有权，再给出一个事件序列，最后指出失败或版本边界。`,
         rubric: { strong: '说清机制、事件顺序、失败边界并引用锁定源码。', partial: '能描述用途但缺少生命周期或错误语义。', weak: '只复述名词或把 Mini DSH 当成官方实现。' },
-        commonMistakes: [seed.misconception, '忽略 0.1.0-rc.5 是 developer preview。'],
+        commonMistakes: [misconception.wrong, '忽略 0.1.0-rc.5 是 developer preview。'],
         followUps: [seed.followUp, 'Mini DSH 对这一点做了哪些教学简化？'], evidence,
       }],
     },

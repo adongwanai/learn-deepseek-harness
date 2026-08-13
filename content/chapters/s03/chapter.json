@@ -131,7 +131,7 @@
     "items": [
       {
         "wrong": "模型看见 Tool schema，就代表工具已经获批并执行",
-        "correction": "模型看见 Tool schema，就代表工具已经获批并执行；schema 只描述可调用能力，授权与真实执行发生在后续流水线。"
+        "correction": "schema 只描述可调用能力，授权与真实执行发生在后续流水线。"
       }
     ]
   },
@@ -148,7 +148,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "模型看见 Tool schema，就代表工具已经获批并执行；schema 只描述可调用能力，授权与真实执行发生在后续流水线。",
+          "模型看见 Tool schema，就代表工具已经获批并执行",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

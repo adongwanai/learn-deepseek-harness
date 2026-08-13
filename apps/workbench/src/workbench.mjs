@@ -1,8 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 
 export const DSH_VERSION = '0.1.0-rc.5'
 export const DSH_COMMIT = '47f943859bef60e4160492346772ded9b24f765a'
@@ -14,6 +14,35 @@ export const DSH_ARCHIVE = `https://github.com/deepseek-ai/deepseek-harness/arch
 
 export function defaultCheckoutRoot(env = process.env) {
   return resolve(env.DSH_WORKBENCH_CACHE ?? join(homedir(), '.cache', 'learn-dsh', DSH_COMMIT))
+}
+
+function inside(root, path) {
+  return path === root || path.startsWith(`${root}${sep}`)
+}
+
+export async function assertLockedCheckout(options = {}) {
+  const requestedRoot = resolve(options.checkoutRoot ?? defaultCheckoutRoot(options.env))
+  let checkoutRoot
+  try {
+    checkoutRoot = await realpath(requestedRoot)
+    const marker = JSON.parse(await readFile(join(checkoutRoot, '.learn-dsh-source.json'), 'utf8'))
+    if (marker.repository !== DSH_REPOSITORY || marker.commit !== DSH_COMMIT || marker.version !== DSH_VERSION) {
+      throw new Error('source marker mismatch')
+    }
+    const [rootManifest, cliManifest] = await Promise.all([
+      readFile(join(checkoutRoot, 'package.json'), 'utf8').then(JSON.parse),
+      readFile(join(checkoutRoot, 'apps', 'cli', 'package.json'), 'utf8').then(JSON.parse),
+    ])
+    if (rootManifest.version !== DSH_VERSION || cliManifest.name !== '@deepseek-ai/dsh' || cliManifest.version !== DSH_VERSION) {
+      throw new Error('package version mismatch')
+    }
+    const cli = await realpath(join(checkoutRoot, 'apps', 'cli', 'lib', 'bin.js'))
+    if (!inside(checkoutRoot, cli) || !(await stat(cli)).isFile()) throw new Error('CLI path escaped checkout')
+    await access(cli, constants.R_OK)
+    return { checkoutRoot, cli }
+  } catch {
+    throw new Error(`official checkout is not the verified ${DSH_COMMIT.slice(0, 7)} snapshot; run workbench:prepare`)
+  }
 }
 
 const SECRET_ASSIGNMENT = /\b((?:[A-Z][A-Z0-9_]*_)?(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?))\s*=\s*([^\s,;]+)/gi
@@ -61,9 +90,7 @@ function runStep(step, options = {}) {
 
 export async function prepare(options = {}) {
   const checkoutRoot = options.checkoutRoot ?? defaultCheckoutRoot(options.env)
-  const markerPath = join(checkoutRoot, '.learn-dsh-source.json')
-  const prepared = await (options.accessPath ?? access)(join(checkoutRoot, 'apps', 'cli', 'lib', 'bin.js'), constants.R_OK)
-    .then(async () => JSON.parse(await readFile(markerPath, 'utf8')).commit === DSH_COMMIT, () => false)
+  const prepared = await assertLockedCheckout({ checkoutRoot }).then(() => true, () => false)
     .catch(() => false)
   if (prepared) {
     options.logger?.log(`Official DeepSeek Harness ${DSH_COMMIT.slice(0, 7)} is already prepared at ${checkoutRoot}`)
@@ -170,9 +197,7 @@ export async function collectDoctorChecks(options = {}) {
   }
   const checkoutRoot = options.checkoutRoot ?? defaultCheckoutRoot(options.env)
   try {
-    await (options.accessPath ?? access)(join(checkoutRoot, 'apps', 'cli', 'lib', 'bin.js'), constants.R_OK)
-    const marker = JSON.parse(await readFile(join(checkoutRoot, '.learn-dsh-source.json'), 'utf8'))
-    if (marker.commit !== DSH_COMMIT) throw new Error('commit marker mismatch')
+    await assertLockedCheckout({ checkoutRoot })
     checks.push({ name: `official source prepared (${DSH_COMMIT.slice(0, 7)})`, ok: true, required: false })
   } catch {
     checks.push({ name: 'official source prepared (run workbench:prepare)', ok: false, required: false })
@@ -253,10 +278,10 @@ export async function main(argv, options = {}) {
     return
   }
   if (mode === 'web' || mode === 'headless') {
-    const checkoutRoot = options.checkoutRoot ?? defaultCheckoutRoot(options.env)
-    try { await (options.accessPath ?? access)(join(checkoutRoot, 'apps', 'cli', 'lib', 'bin.js'), constants.R_OK) }
-    catch { logger.error('Official source is not prepared. Run npm run workbench:prepare first.'); hostProcess.exitCode = 1; return }
-    runChild(buildOfficialInvocation(mode, forwarded, { checkoutRoot, env: options.env }), { ...options, logger, hostProcess })
+    let locked
+    try { locked = await assertLockedCheckout({ checkoutRoot: options.checkoutRoot, env: options.env }) }
+    catch { logger.error('Official source is missing or does not match the locked commit. Run npm run workbench:prepare first.'); hostProcess.exitCode = 1; return }
+    runChild(buildOfficialInvocation(mode, forwarded, { checkoutRoot: locked.checkoutRoot, env: options.env }), { ...options, logger, hostProcess })
     return
   }
   logger.error(usage())

@@ -23,6 +23,15 @@ test('S01 对比轨迹可见，Code 页只在代码块内部滚动', async ({ pa
   await expect(page.locator('.code-block pre').first()).toBeVisible()
 })
 
+test('常见误区明确区分错误说法与正确理解', async ({ page }) => {
+  await page.goto(`${basePath}#/chapter/agent-loop/learn`)
+  const section = page.getByRole('heading', { name: '常见误区' }).locator('..')
+  await expect(section.getByText('错误说法')).toBeVisible()
+  await expect(section.getByText('正确理解')).toBeVisible()
+  await expect(section.getByText('Agent Loop 本身就是完整 Harness', { exact: true })).toBeVisible()
+  await expect(section.getByText('Agent Loop 只是 Harness 的执行脊柱，不包含完整的会话、策略与产品入口。', { exact: true })).toBeVisible()
+})
+
 test('白皮书拥有独立标题、目录和当前页状态', async ({ page }) => {
   await page.goto(`${basePath}#/whitepaper`)
   await expect(page).toHaveTitle(/DeepSeek Harness 源码白皮书/)

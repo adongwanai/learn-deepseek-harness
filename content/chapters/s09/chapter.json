@@ -123,7 +123,7 @@
     "items": [
       {
         "wrong": "Promise 被 reject，就代表底层进程已经终止",
-        "correction": "Promise 被 reject，就代表底层进程已经终止；取消必须继续传播到真实执行器和子进程。"
+        "correction": "取消必须继续传播到真实执行器和子进程。"
       }
     ]
   },
@@ -140,7 +140,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "Promise 被 reject，就代表底层进程已经终止；取消必须继续传播到真实执行器和子进程。",
+          "Promise 被 reject，就代表底层进程已经终止",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

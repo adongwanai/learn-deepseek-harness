@@ -3,7 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'nod
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DSH_COMMIT, DSH_VERSION, defaultCheckoutRoot, sanitizeText } from './workbench.mjs'
+import { assertLockedCheckout, defaultCheckoutRoot, sanitizeText } from './workbench.mjs'
 
 export const CREDENTIAL_NAMES = [
   'ANTHROPIC_API_KEY',
@@ -37,18 +37,6 @@ export function graduationProfileFiles(pluginPath, markerPath) {
       `        markerPath: ${JSON.stringify(resolve(markerPath))}`,
       '',
     ].join('\n'),
-  }
-}
-
-async function assertLockedCheckout(checkoutRoot) {
-  const manifest = JSON.parse(await readFile(join(checkoutRoot, 'apps', 'cli', 'package.json'), 'utf8'))
-  if (manifest.version !== DSH_VERSION) {
-    throw new Error(`official checkout version drift: expected ${DSH_VERSION}, got ${String(manifest.version)}`)
-  }
-  const marker = await readFile(join(checkoutRoot, '.learn-dsh-source.json'), 'utf8')
-    .then(JSON.parse, () => undefined)
-  if (marker?.commit !== DSH_COMMIT) {
-    throw new Error(`official checkout has no verified ${DSH_COMMIT.slice(0, 7)} workbench marker; run workbench:prepare`)
   }
 }
 
@@ -104,9 +92,8 @@ async function waitForMarker(markerPath, child, timeoutMs) {
 }
 
 export async function runOfficialPluginSmoke(options = {}) {
-  const checkoutRoot = await realpath(resolve(options.checkoutRoot ?? defaultCheckoutRoot(options.env)))
-  await (options.assertCheckout ?? assertLockedCheckout)(checkoutRoot)
-  const cli = join(checkoutRoot, 'apps', 'cli', 'lib', 'bin.js')
+  const requestedRoot = await realpath(resolve(options.checkoutRoot ?? defaultCheckoutRoot(options.env)))
+  const { checkoutRoot, cli } = await (options.assertCheckout ?? assertLockedCheckout)({ checkoutRoot: requestedRoot, env: options.env })
   const sourcePath = resolve(options.sourcePath ?? fileURLToPath(new URL('../../../lessons/s12-official-plugin/code.ts', import.meta.url)))
   // pnpm links Cordis at its real consumer package, not at the workspace root.
   const scratchRoot = await mkdtemp(join(checkoutRoot, 'apps', 'cli', '.learn-dsh-s12-'))

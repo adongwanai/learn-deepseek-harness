@@ -36,13 +36,23 @@ function renderText(value: unknown): string[] {
   return []
 }
 
+function misconceptionItems(content: ChapterContent): Array<{ wrong: string; correction: string }> {
+  const items = content.misconceptions?.items
+  if (!Array.isArray(items)) return []
+  return items.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const { wrong, correction } = item as Record<string, unknown>
+    return typeof wrong === 'string' && typeof correction === 'string' ? [{ wrong, correction }] : []
+  })
+}
+
 function LearnView({ content, chapter }: { content: ChapterContent; chapter: FlatChapter }) {
   const structured: Array<{ title: string; body: unknown }> = []
   if (content.mentalModel) structured.push({ title: '心智模型', body: content.mentalModel })
   if (content.problem) structured.push({ title: '本章问题', body: content.problem })
   if (content.mechanism) structured.push({ title: '核心机制', body: content.mechanism })
   if (content.tradeoffs) structured.push({ title: '取舍', body: content.tradeoffs })
-  if (content.misconceptions) structured.push({ title: '常见误区', body: content.misconceptions })
+  const misconceptions = misconceptionItems(content)
   const summary = chapterSummary(content)
   const diagram = CHAPTER_DIAGRAMS[chapter.id]
   if (!summary && !structured.length && !content.learn?.length) return null
@@ -52,6 +62,7 @@ function LearnView({ content, chapter }: { content: ChapterContent; chapter: Fla
     {content.meta?.learningOutcomes?.length ? <section className="outcomes"><h2>完成后你能</h2><ul>{content.meta.learningOutcomes.map((item) => <li key={item}><Check size={15} />{item}</li>)}</ul></section> : null}
     {content.learn?.map((section) => <section className="prose-section" key={section.title}><h2>{section.title}</h2><p>{section.body}</p></section>)}
     {structured.map((section) => <section className="prose-section" key={section.title}><h2>{section.title}</h2>{renderText(section.body).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}</section>)}
+    {misconceptions.length ? <section className="misconceptions"><h2>常见误区</h2><ul>{misconceptions.map((item) => <li key={item.wrong}><p><strong>错误说法</strong><span>{item.wrong}</span></p><p><strong>正确理解</strong><span>{item.correction}</span></p></li>)}</ul></section> : null}
     {normalizeEvidence(content).length ? <section className="evidence-list"><h2>官方证据</h2>{normalizeEvidence(content).slice(0, 5).map((source) => <a key={`${source.url}-${source.label}`} href={source.url} target="_blank" rel="noreferrer"><span><strong>{source.tier ? `[${source.tier}] ` : ''}{source.label}</strong>{source.path ? <small>{source.path}</small> : source.note ? <small>{source.note}</small> : null}</span><ArrowSquareOut size={17} /></a>)}</section> : null}
   </div>
 }

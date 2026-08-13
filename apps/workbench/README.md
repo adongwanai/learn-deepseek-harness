@@ -66,7 +66,9 @@ pnpm workbench:sdk -- "修复测试并说明改动"
 
 SDK 入口从锁定缓存加载 `@deepseek-ai/dsh-sdk-client`，显式启动官方
 `dsh-jsonrpc-agent` 与 `examples/jsonrpc-agent/cordis.yml`，并在 `finally` 中关闭
-子进程。代码入口见 `src/sdk-example.mjs`。
+子进程。如果官方 `turn/end` 以 `error` 结束，课程入口会保留错误码、
+脱敏输出并以非零状态退出，不会把空回答当作成功。代码入口见
+`src/sdk-example.mjs`。
 
 ## 凭据与模型
 
@@ -79,7 +81,9 @@ base URL 与 profile 配置以锁定官方文档为准。不要把 `.env`、命�
 
 `prepare` 只下载锁定 commit 的 archive，核对 release version，以官方
 `pnpm-lock.yaml` 安装并构建，再通过 staging + 原子 rename 写入缓存。失败的 staging
-会清理，因此可重试；已有但无法验证的非空缓存会被拒绝。
+会清理，因此可重试；已有但无法验证的非空缓存会被拒绝。Web、
+Headless、SDK 和插件验证都会核对 repository、commit、版本与构建入口，
+不会仅因为同名文件存在就启动。
 
 所有启动参数都以数组传给 `spawn`，使用 `shell: false`。Workbench 会转发
 `SIGINT`/`SIGTERM`，且只对自己产生的错误做凭据脱敏；官方进程输出仍属于官方进程。

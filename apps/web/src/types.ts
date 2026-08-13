@@ -130,7 +130,7 @@ export interface ChapterContent {
   officialEvidence?: EvidenceSource[] | { versionWarning?: string; evidence?: EvidenceSource[] }
   claims?: Claim[]
   tradeoffs?: Record<string, unknown>
-  misconceptions?: Record<string, unknown>
+  misconceptions?: { items?: Array<{ wrong?: string; correction?: string }> }
 }
 
 export interface InterviewBank {

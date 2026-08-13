@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline/promises'
-import { DSH_COMMIT, DSH_VERSION, defaultCheckoutRoot, sanitizeText } from './workbench.mjs'
+import { DSH_VERSION, assertLockedCheckout, defaultCheckoutRoot, sanitizeText } from './workbench.mjs'
 
 const SDK_RELATIVE_PATH = join('packages', 'sdk', 'client', 'lib', 'index.js')
 const RUNTIME_RELATIVE_PATH = join('packages', 'examples', 'jsonrpc-demo', 'lib', 'bin.js')
@@ -35,12 +35,7 @@ async function verifiedFile(root, relativePath) {
 
 /** Resolve only built artifacts from the verified, pinned source checkout. */
 export async function officialSdkPaths(options = {}) {
-  const checkoutRoot = await realpath(resolve(options.checkoutRoot ?? defaultCheckoutRoot(options.env)))
-  const marker = await readFile(join(checkoutRoot, '.learn-dsh-source.json'), 'utf8')
-    .then(JSON.parse, () => undefined)
-  if (marker?.commit !== DSH_COMMIT || marker?.version !== DSH_VERSION) {
-    throw new Error(`official checkout is not the verified ${DSH_COMMIT.slice(0, 7)} snapshot; run workbench:prepare`)
-  }
+  const { checkoutRoot } = await assertLockedCheckout({ checkoutRoot: options.checkoutRoot ?? defaultCheckoutRoot(options.env), env: options.env })
   const sdkManifest = JSON.parse(await readFile(join(checkoutRoot, 'packages', 'sdk', 'client', 'package.json'), 'utf8'))
   if (sdkManifest.version !== DSH_VERSION) {
     throw new Error(`official SDK version drift: expected ${DSH_VERSION}, got ${String(sdkManifest.version)}`)
@@ -51,6 +46,18 @@ export async function officialSdkPaths(options = {}) {
     runtimeBin: await verifiedFile(checkoutRoot, RUNTIME_RELATIVE_PATH),
     configPath: await verifiedFile(checkoutRoot, CONFIG_RELATIVE_PATH),
   }
+}
+
+export function assertSuccessfulRun(result) {
+  const events = Array.isArray(result?.events) ? result.events : []
+  const turnEnd = events.findLast(event => event?.type === 'turn/end')
+  const reason = turnEnd?.data?.reason
+  if (reason?.kind === 'error') {
+    const code = typeof reason.error?.code === 'string' ? reason.error.code : 'UNKNOWN'
+    const message = typeof reason.error?.message === 'string' ? reason.error.message : '模型调用失败'
+    throw new Error(`官方运行时错误 ${code}: ${message}`)
+  }
+  return result
 }
 
 export function officialSdkOptions({ launch, provider, model, cwd, maxTokens }) {
@@ -130,7 +137,7 @@ export async function runWithOfficialSdk({ prompt, ...options }) {
   const env = options.env ?? process.env
   const { harness } = await createOfficialHarness({ ...options, env })
   try {
-    return await harness.run(prompt)
+    return assertSuccessfulRun(await harness.run(prompt))
   } finally {
     await harness.close()
   }
@@ -141,25 +148,28 @@ export async function runOfficialSdkCli(options = {}) {
   const env = options.env ?? process.env
   const output = options.output ?? process.stdout
   const input = options.input ?? process.stdin
+  const interactive = Boolean(input.isTTY && output.isTTY)
   const { harness } = await createOfficialHarness({ ...options, env })
   let readline
   try {
     const session = harness.session(options.sessionId)
     readline = (options.readlineFactory ?? createInterface)({ input, output, terminal: Boolean(output.isTTY) })
-    readline.setPrompt?.('dsh> ')
-    readline.prompt?.()
+    if (interactive) {
+      readline.setPrompt?.('dsh> ')
+      readline.prompt?.()
+    }
     for await (const line of readline) {
       const prompt = String(line)
       if (prompt.trim() === '/exit') break
       if (prompt.trim() !== '') {
         try {
-          const result = await session.run(prompt)
+          const result = assertSuccessfulRun(await session.run(prompt))
           output.write(`${result.finalResponse}\n`)
         } catch (error) {
           output.write(`ERROR ${sanitizeText(error instanceof Error ? error.message : error)}\n`)
         }
       }
-      readline.prompt?.()
+      if (interactive) readline.prompt?.()
     }
   } finally {
     readline?.close?.()

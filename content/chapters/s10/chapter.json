@@ -131,7 +131,7 @@
     "items": [
       {
         "wrong": "有用户审批就不再需要 OS sandbox",
-        "correction": "有用户审批就不再需要 OS sandbox；审批、路径守卫和执行隔离解决不同层次的问题，不能互相替代。"
+        "correction": "审批、路径守卫和执行隔离解决不同层次的问题，不能互相替代。"
       }
     ]
   },
@@ -148,7 +148,7 @@
           "weak": "只复述名词或把 Mini DSH 当成官方实现。"
         },
         "commonMistakes": [
-          "有用户审批就不再需要 OS sandbox；审批、路径守卫和执行隔离解决不同层次的问题，不能互相替代。",
+          "有用户审批就不再需要 OS sandbox",
           "忽略 0.1.0-rc.5 是 developer preview。"
         ],
         "followUps": [

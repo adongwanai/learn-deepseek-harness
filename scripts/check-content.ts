@@ -92,6 +92,19 @@ for (const [index, chapter] of chapters.entries()) {
     }
   }
 
+  const misconceptions = record(content.misconceptions)
+  const misconceptionItems = Array.isArray(misconceptions?.items) ? misconceptions.items : []
+  if (misconceptionItems.length === 0) errors.push(`${chapter.id}: misconceptions.items must not be empty`)
+  for (const raw of misconceptionItems) {
+    const item = record(raw)
+    const wrong = typeof item?.wrong === 'string' ? item.wrong.trim() : ''
+    const correction = typeof item?.correction === 'string' ? item.correction.trim() : ''
+    if (!wrong || !correction) errors.push(`${chapter.id}: misconception requires wrong and correction`)
+    if (wrong && correction && (wrong === correction || correction.startsWith(`${wrong}；`))) {
+      errors.push(`${chapter.id}: correction must not repeat the wrong statement`)
+    }
+  }
+
   if (chapter.artifact === 'runnable' || chapter.artifact === 'capstone') {
     if (!chapter.lesson) {
       errors.push(`${chapter.id}: missing lesson binding`)

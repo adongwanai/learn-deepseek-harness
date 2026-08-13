@@ -9,6 +9,8 @@ import test from 'node:test'
 import {
   DSH_COMMIT,
   DSH_PACKAGE,
+  DSH_REPOSITORY,
+  assertLockedCheckout,
   buildOfficialInvocation,
   buildPrepareSteps,
   doctor,
@@ -17,9 +19,10 @@ import {
   runChild,
   sanitizeText,
 } from '../src/workbench.mjs'
-import { graduationProfileFiles, keylessEnvironment } from '../src/plugin-smoke.mjs'
+import { graduationProfileFiles, keylessEnvironment, runOfficialPluginSmoke } from '../src/plugin-smoke.mjs'
 import {
   createOfficialHarness,
+  assertSuccessfulRun,
   keylessSdkEnvironment,
   officialSdkPaths,
   officialSdkOptions,
@@ -27,6 +30,18 @@ import {
   runOfficialSdkSmoke,
   runWithOfficialSdk,
 } from '../src/sdk-example.mjs'
+
+function writeLockedCheckout(root) {
+  mkdirSync(join(root, 'apps', 'cli', 'lib'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.1.0-rc.5' }))
+  writeFileSync(join(root, 'apps', 'cli', 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.1.0-rc.5' }))
+  writeFileSync(join(root, 'apps', 'cli', 'lib', 'bin.js'), '#!/usr/bin/env node\n')
+  writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({
+    repository: DSH_REPOSITORY,
+    commit: DSH_COMMIT,
+    version: '0.1.0-rc.5',
+  }))
+}
 
 test('builds the official web and headless grammar without interpolation', () => {
   const hostile = 'task; echo should-not-run'
@@ -60,9 +75,7 @@ test('prepare cleans a failed staging tree and can be retried', async (t) => {
     const directoryIndex = args.indexOf('--directory')
     if (command === 'tar') {
       const stagingRoot = args[directoryIndex + 1]
-      mkdirSync(join(stagingRoot, 'apps', 'cli', 'lib'), { recursive: true })
-      writeFileSync(join(stagingRoot, 'package.json'), JSON.stringify({ version: '0.1.0-rc.5' }))
-      writeFileSync(join(stagingRoot, 'apps', 'cli', 'lib', 'bin.js'), '#!/usr/bin/env node\n')
+      writeLockedCheckout(stagingRoot)
     }
     if (command === 'npx' && args.includes('install') && attempt === 0) return { status: 1 }
     return { status: 0 }
@@ -76,6 +89,23 @@ test('prepare cleans a failed staging tree and can be retried', async (t) => {
   assert.equal(await prepare({ checkoutRoot, spawnCheck }), checkoutRoot)
   const marker = JSON.parse(await readFile(join(checkoutRoot, '.learn-dsh-source.json'), 'utf8'))
   assert.equal(marker.commit, DSH_COMMIT)
+})
+
+test('rejects unmarked or drifting official checkouts before launch', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'learn-dsh-locked-checkout-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'apps', 'cli', 'lib'), { recursive: true })
+  writeFileSync(join(root, 'apps', 'cli', 'lib', 'bin.js'), '')
+  await assert.rejects(assertLockedCheckout({ checkoutRoot: root }), /not the verified/)
+
+  writeLockedCheckout(root)
+  assert.equal((await assertLockedCheckout({ checkoutRoot: root })).checkoutRoot, await realpath(root))
+  writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({
+    repository: DSH_REPOSITORY,
+    commit: 'wrong',
+    version: '0.1.0-rc.5',
+  }))
+  await assert.rejects(assertLockedCheckout({ checkoutRoot: root }), /not the verified/)
 })
 
 test('spawns with shell disabled and forwards termination signals', () => {
@@ -148,6 +178,20 @@ test('graduation profile is patch-loaded, bundle-free, and keyless', () => {
   assert.equal(env.DSH_TELEMETRY_DISABLED, '1')
   assert.equal(env.DEEPSEEK_API_KEY, undefined)
   assert.equal(env.OPENAI_API_KEY, undefined)
+})
+
+test('plugin smoke refuses to continue when the shared checkout verifier fails', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'learn-dsh-plugin-lock-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  let checked
+  await assert.rejects(runOfficialPluginSmoke({
+    checkoutRoot: root,
+    assertCheckout: async options => {
+      checked = options.checkoutRoot
+      throw new Error('shared verifier rejected checkout')
+    },
+  }), /shared verifier rejected checkout/)
+  assert.equal(checked, await realpath(root))
 })
 
 test('SDK example matches the official nested launch contract without starting a runtime', () => {
@@ -234,8 +278,13 @@ test('resolves SDK/runtime/config only from a correctly marked official checkout
     mkdirSync(join(root, file, '..'), { recursive: true })
     writeFileSync(join(root, file), '')
   }
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.1.0-rc.5' }))
+  mkdirSync(join(root, 'apps', 'cli', 'lib'), { recursive: true })
+  writeFileSync(join(root, 'apps', 'cli', 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.1.0-rc.5' }))
+  writeFileSync(join(root, 'apps', 'cli', 'lib', 'bin.js'), '')
   writeFileSync(join(root, 'packages/sdk/client/package.json'), JSON.stringify({ version: '0.1.0-rc.5' }))
   writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({
+    repository: DSH_REPOSITORY,
     commit: DSH_COMMIT,
     version: '0.1.0-rc.5',
   }))
@@ -247,6 +296,23 @@ test('resolves SDK/runtime/config only from a correctly marked official checkout
 
   writeFileSync(join(root, '.learn-dsh-source.json'), JSON.stringify({ commit: 'wrong', version: '0.1.0-rc.5' }))
   await assert.rejects(officialSdkPaths({ checkoutRoot: root }), /not the verified/)
+})
+
+test('SDK turns surface official error reasons instead of returning an empty success', async () => {
+  const calls = {}
+  const failure = {
+    finalResponse: '',
+    events: [{ type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'MISSING_CREDENTIAL', message: '缺少模型凭据' } } } }],
+  }
+  assert.throws(() => assertSuccessfulRun(failure), /MISSING_CREDENTIAL/)
+  await assert.rejects(runWithOfficialSdk({
+    prompt: 'inspect',
+    cwd: '/workspace',
+    nodePath: '/node',
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk(calls, { run: () => failure }),
+  }), /MISSING_CREDENTIAL/)
+  assert.equal(calls.closed, 1)
 })
 
 test('sdk-smoke performs initialize and close with a scrubbed environment but never runs a prompt', async () => {
@@ -286,7 +352,7 @@ test('single-turn SDK runner returns finalResponse, inherits env untouched, and 
 test('interactive Coding CLI reuses one official harness until /exit and redacts turn errors', async () => {
   const calls = {}
   let closed = false
-  const output = { chunks: [], isTTY: false, write(value) { this.chunks.push(value) } }
+  const output = { chunks: [], isTTY: true, write(value) { this.chunks.push(value) } }
   const lines = ['first', '', 'fails', '/exit', 'ignored']
   const readline = {
     setPrompt(value) { calls.promptLabel = value },
@@ -300,7 +366,7 @@ test('interactive Coding CLI reuses one official harness until /exit and redacts
     env: { DEEPSEEK_API_KEY: 'credential' },
     sessionId: 'workbench-test-session',
     output,
-    input: {},
+    input: { isTTY: true },
     readlineFactory: () => readline,
     resolvePaths: async () => fakePaths,
     loadSdk: async () => fakeSdk(calls, {
@@ -321,6 +387,29 @@ test('interactive Coding CLI reuses one official harness until /exit and redacts
   assert.equal(output.chunks.join('').includes('private-token'), false)
   assert.match(output.chunks.join(''), /answer:first/)
   assert.match(output.chunks.join(''), /Bearer \[REDACTED\]/)
+})
+
+test('non-interactive Coding CLI consumes piped prompts without writing terminal prompts', async () => {
+  const calls = {}
+  const output = { chunks: [], isTTY: false, write(value) { this.chunks.push(value) } }
+  const readline = {
+    prompt() { calls.promptDisplays = (calls.promptDisplays ?? 0) + 1 },
+    close() {},
+    async *[Symbol.asyncIterator]() { yield 'first'; yield 'second' },
+  }
+  await runOfficialSdkCli({
+    cwd: '/workspace',
+    nodePath: '/node',
+    input: { isTTY: false },
+    output,
+    readlineFactory: () => readline,
+    resolvePaths: async () => fakePaths,
+    loadSdk: async () => fakeSdk(calls),
+  })
+  assert.deepEqual(calls.prompts, ['first', 'second'])
+  assert.equal(calls.promptDisplays, undefined)
+  assert.match(output.chunks.join(''), /answer:first/)
+  assert.match(output.chunks.join(''), /answer:second/)
 })
 
 test('keyless SDK environment removes common model credentials', () => {

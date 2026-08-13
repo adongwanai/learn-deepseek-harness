@@ -8,8 +8,8 @@
 | 方向 | 独立审查重点 | 结论 |
 | --- | --- | --- |
 | 范围与准确性 | V1 是否误称为官方重写、桌面产品或完整 TUI | 通过；原生桌面壳继续明确延期 |
-| Workbench 与安全 | SDK 是否真实可解析、进程是否清理、凭据是否进入参数或日志 | 通过；真实 keyless SDK handshake 与插件生命周期 smoke 均通过 |
-| 教学内容 | 12 章累计链、误区/纠正、S12 所有权与毕业路径 | 通过；修复 11 章重复误区和 S12 归属表述 |
+| Workbench 与安全 | SDK 错误语义、锁定快照、进程清理、凭据传递 | 通过；四个官方入口共用 commit/version 验证，真实 keyless SDK/plugin smoke 通过 |
+| 教学内容 | 12 章累计链、误区/纠正、S12 所有权与毕业路径 | 通过；11 章误区已拆成独立的“错误说法 / 正确理解”并加入内容门禁 |
 | Web 与视觉 | 390/1440 视口、空页面、长代码、白皮书导航、版本警告 | 通过；72 个路由状态无页面级溢出或空视图 |
 | 自动化质量 | 单测、类型、构建、浏览器、基础无障碍 | 通过；命令见下方 |
 
@@ -24,6 +24,10 @@
 5. 白皮书沿用 S01 的标题、证据和完成状态。现有独立标题、目录、深链和当前页状态。
 6. `developer-preview` 只存在于数据文件。现每个技术页面都显示中文变更警告。
 7. 多章“错误/纠正”完全重复。现由生成器产出真实错误命题与对应纠正。
+8. 生成后的 S02-S12 `correction` 仍以错误命题开头，前端又把对象拍平成普通正文。现生成器从源数据拆分两者，前端显式标注“错误说法 / 正确理解”，`content:check` 会拒绝前缀污染。
+9. SDK 原先只输出 `finalResponse`，官方 `turn/end { error }` 可能被误判为空回答成功。现保留官方错误码、脱敏输出并以非零状态退出；无凭据实测为 `MISSING_CREDENTIAL` / exit 1。
+10. Web/Headless 原先只检查 CLI 文件是否存在。现 Web、Headless、SDK 与插件验证共同核对 repository、commit、root/CLI package version 与真实构建入口。
+11. 非 TTY 输入不再写入交互提示符，课程 CLI 可稳定消费管道中的多行 prompt。
 
 ## 可重复验证
 
@@ -40,8 +44,10 @@ pnpm workbench:sdk-smoke
 pnpm workbench:plugin-smoke
 ```
 
-最近结果：Vitest 14 files / 41 tests；Workbench 16 tests；Playwright 双视口 7 passed、
-1 skipped；官方 SDK `initialize -> close`；官方 Cordis 插件 `loaded -> disposed`。
+最近结果：Vitest 14 files / 41 tests；Workbench 20 tests；Playwright 双视口 9 passed、
+1 skipped；官方 SDK `initialize -> close`；官方 Cordis 插件 `loaded -> disposed`；
+官方 Web 在 `curl --noproxy '*'` 下 HTTP 200 且含完整插件 manifest。普通
+`curl localhost` 在部分本机代理环境可返回 502，这是代理截获而非 Workbench 故障。
 
 ## 明确保留的边界
 
