@@ -24,15 +24,19 @@ V1 明确不包含 30 章全集、完整官方重写或原生桌面壳。
 ## Current Validation
 
 2026-08-14 最近一次验证：内容契约、TypeScript 和 Vite 生产构建通过；14 个
-Vitest 文件中的 39 个测试与 8 个 Workbench 测试通过。官方锁定源码已成功构建，
-`workbench:doctor` 全部 PASS，真实 Cordis plugin smoke 观察到 `loaded -> disposed`。
+Vitest 文件中的 39 个测试与 8 个 Workbench 测试通过。仓库门禁确认 24 道网页
+面试题、171 个证据 URL、4 张技术图且无凭据形态。独立内容审查结论为 PASS；官方
+锁定源码已成功构建，`workbench:doctor` 全部 PASS，真实 Cordis plugin smoke
+观察到 `loaded -> disposed`。
 
 ```bash
 pnpm content:check
 pnpm typecheck
 pnpm test
+pnpm repository:check
 pnpm build
 pnpm workbench:doctor
+pnpm workbench:plugin-smoke
 ```
 
 ## Known Risks
